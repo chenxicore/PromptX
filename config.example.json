@@ -1,0 +1,13 @@
+{
+  "backend": "local",
+  "modelUrl": "",
+  "modelName": "",
+  "modelApiKey": "",
+  "mode": "auto_safe",
+  "maxAddedTokens": 300,
+  "allowClarification": true,
+  "auditPath": "",
+  "plugins": [],
+  "automaticBackend": "client",
+  "rewriteTimeoutMs": 40000
+}

@@ -1,0 +1,39 @@
+{
+  "name": "promptx",
+  "version": "0.5.5",
+  "description": "Pluggable prompt optimization gateway for Codex, Claude Code, pi and internal AI platforms.",
+  "type": "module",
+  "bin": {
+    "promptx": "./bin/promptx.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node ./bin/promptx.mjs serve",
+    "build:exe": "node ./build.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin",
+    "src",
+    "native",
+    "adapters",
+    "test",
+    "README.md",
+    "LICENSE",
+    "config.example.json",
+    "install.ps1",
+    "install.sh",
+    "install-exe.ps1",
+    "dist"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
+  },
+  "dependencies": {
+    "smol-toml": "^1.9.1"
+  }
+}

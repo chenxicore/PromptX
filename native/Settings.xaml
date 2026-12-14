@@ -1,0 +1,291 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="PromptX 设置" Width="960" Height="730" MinWidth="830" MinHeight="520" WindowStartupLocation="CenterScreen"
+    Background="#F6F7FC" Foreground="#1C2138" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="CornerRadius" Value="14"/><Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#E3E6F0"/><Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#66718A"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Section" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Margin" Value="0,21,0,12"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="#4B5571"/><Setter Property="Padding" Value="15,8"/>
+      <Setter Property="BorderBrush" Value="#DEE2F0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="face" Padding="{TemplateBinding Padding}" CornerRadius="9" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Background="{TemplateBinding Background}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="face" Property="BorderBrush" Value="#9782FF"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="face" Property="Opacity" Value=".74"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="face" Property="Opacity" Value=".52"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#232B43"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="box" BorderThickness="1.4" CornerRadius="13" Background="White" BorderBrush="#E1E4EF" Padding="16">
+          <Grid><ContentPresenter VerticalAlignment="Center"/>
+            <Border x:Name="dot" Width="18" Height="18" BorderThickness="1.3" CornerRadius="9" BorderBrush="#C4CADA" HorizontalAlignment="Right" VerticalAlignment="Top">
+              <Grid x:Name="tick" Visibility="Hidden"><Viewbox Width="13" Height="13"><Canvas Width="24" Height="24"><Path Data="M4 12L10 18 20 6" Stroke="White" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Grid>
+            </Border>
+          </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#AE9FF8"/></Trigger>
+          <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="box" Property="BorderBrush" Value="#7261F2"/><Setter TargetName="box" Property="Background" Value="#F1EFFF"/>
+            <Setter TargetName="dot" Property="Background" Value="#634EF1"/><Setter TargetName="dot" Property="BorderBrush" Value="#634EF1"/><Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Nav" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Height" Value="46"/><Setter Property="Foreground" Value="#5C647A"/><Setter Property="FontSize" Value="15"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="face" Padding="15,0" CornerRadius="10" Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="face" Property="Background" Value="#F6F7FB"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="face" Property="Background" Value="#EFEDFF"/><Setter Property="Foreground" Value="#5841DA"/><Setter Property="FontWeight" Value="Bold"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Input" TargetType="Border" BasedOn="{StaticResource Card}">
+      <Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10,7"/><Setter Property="Margin" Value="0,6,0,0"/>
+      <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#7256EE"/></Trigger></Style.Triggers>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="9"/><Setter Property="MinWidth" Value="9"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+        <Track Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical" Margin="2,2,0,2">
+          <Track.DecreaseRepeatButton><RepeatButton Opacity="0" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+          <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#C5C9DA" CornerRadius="4"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+          <Track.IncreaseRepeatButton><RepeatButton Opacity="0" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+        </Track>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="204"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Border Background="White" BorderThickness="0,0,1,0" BorderBrush="#E6E8F1" Padding="16,28,16,18">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+          <StackPanel Orientation="Horizontal" Margin="8,0,0,36"><Image Name="Logo" Width="39" Height="39" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock Text="PromptX" FontFamily="Segoe UI" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Margin="9,-2,0,0"/></StackPanel>
+          <RadioButton Name="SettingsTab" GroupName="Tabs" Style="{StaticResource Nav}" Margin="0,0,0,6" IsChecked="true">
+            <DockPanel><Viewbox Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M3 6H7 M11 6H21 M3 17H14 M18 17H21 M7 4V8Q7 9 9 9T11 8V4Q11 3 9 3T7 4Z M14 15V19Q14 20 16 20T18 19V15Q18 14 16 14T14 15Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="优化设置" Margin="12,0,0,0" VerticalAlignment="Center"/></DockPanel>
+          </RadioButton>
+<RadioButton Name="HistoryTab" GroupName="Tabs" Style="{StaticResource Nav}" Margin="0,0,0,6" IsChecked="false">
+            <DockPanel><Viewbox Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M3 11A9 9 0 1 1 5 18 M3 5V11H9 M12 7V12L15 14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="优化记录" Margin="12,0,0,0" VerticalAlignment="Center"/></DockPanel>
+          </RadioButton>
+          <Border Height="1" Background="#ECEEF6" Margin="10,20,10,24"/>
+          <TextBlock Text="已配置客户端" Style="{StaticResource Hint}" Margin="13,0,0,12"/>
+          <StackPanel Name="App0" Visibility="Collapsed" Orientation="Horizontal" Margin="13,9,0,9">
+            <Border Background="#24283E" CornerRadius="7" Width="25" Height="25"><Viewbox Width="17" Height="17"><Canvas Width="24" Height="24"><Path Data="M8 7L3 12 8 17 M16 7L21 12 16 17 M14 4L10 20" Stroke="White" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Border>
+            <TextBlock Text="Codex" FontSize="14" FontWeight="SemiBold" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="#47516A"/>
+          </StackPanel>
+<StackPanel Name="App1" Visibility="Collapsed" Orientation="Horizontal" Margin="13,9,0,9">
+            <Border Background="#DC744D" CornerRadius="7" Width="25" Height="25"><Path Data="M0,8H16 M8,0V16 M2,2L14,14 M14,2L2,14 M1,5L15,11 M1,11L15,5 M5,1L11,15 M11,1L5,15" VerticalAlignment="Center" HorizontalAlignment="Center" Stroke="White" StrokeThickness="1.5"/></Border>
+            <TextBlock Text="Claude Code" FontSize="14" FontWeight="SemiBold" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="#47516A"/>
+          </StackPanel>
+<StackPanel Name="App2" Visibility="Collapsed" Orientation="Horizontal" Margin="13,9,0,9">
+            <Border Background="#7651DB" CornerRadius="7" Width="25" Height="25"><TextBlock Text="π" Foreground="White" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" Margin="0,-2,0,0"/></Border>
+            <TextBlock Text="pi" FontSize="14" FontWeight="SemiBold" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="#47516A"/>
+          </StackPanel>
+          <TextBlock Name="NoClients" Style="{StaticResource Hint}" Margin="13,8,0,0" Text="暂未检测到"/>
+        </StackPanel>
+        <StackPanel VerticalAlignment="Bottom" Margin="12,0,0,7">
+          <TextBlock Text="PromptX Desktop" FontWeight="SemiBold" Foreground="#59647F"/>
+          <TextBlock Name="Version" FontSize="12" Foreground="#74809B" Margin="0,3,0,0"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Column="1" Margin="32,25,32,24">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <Grid Margin="0,0,0,20">
+        <TextBlock Name="Heading" Text="优化设置" FontSize="25" FontWeight="Bold"/>
+        <Button Name="Service" Padding="11,5" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" ToolTip="点击重新检查本地服务">
+          <StackPanel Orientation="Horizontal"><Ellipse Name="Dot" Fill="#A3ACC1" Width="8" Height="8" Margin="0,0,8,0"/><TextBlock Name="Health" Text="正在连接"/></StackPanel>
+        </Button>
+      </Grid>
+      <DockPanel Name="Settings" Grid.Row="1">
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button Name="Save" Content="保存设置" DockPanel.Dock="Right" Height="40" Width="115" Background="#624BE9" Foreground="White" BorderBrush="#6048DF" FontWeight="SemiBold"/>
+            <Button Name="Test" DockPanel.Dock="Right" Margin="0,0,10,0" Height="40" Visibility="Collapsed"><StackPanel Orientation="Horizontal"><Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M13 2L4 14H11L10 22 20 10H13Z" Stroke="#644EF0" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="测试模型" Margin="6,0,0,0"/></StackPanel></Button>
+            <TextBlock Name="Status" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+          </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <Border Name="Banner" Height="115" CornerRadius="16" Padding="25,0" Background="#6248DF">
+            <Grid>
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+                <TextBlock Text="自动优化提示词" Foreground="White" FontWeight="Bold" FontSize="22"/>
+                <TextBlock Name="Summary" Foreground="#F3F2FF" Margin="0,8,0,0" Text="正在读取设置…"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Name="SwitchLabel" Foreground="White" VerticalAlignment="Center" Margin="0,0,11,0" FontWeight="SemiBold"/>
+                <CheckBox Name="Enabled" Cursor="Hand" AutomationProperties.Name="启用自动优化">
+                  <CheckBox.Template><ControlTemplate TargetType="CheckBox">
+                    <Border Name="track" CornerRadius="15" Width="53" Height="30" Background="#372791" BorderBrush="#66FFFFFF" BorderThickness="1" Padding="3">
+                      <Ellipse Name="knob" Fill="White" Width="22" Height="22" HorizontalAlignment="Left"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsChecked" Value="True"><Setter TargetName="track" Property="Background" Value="#12B995"/><Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="track" Property="BorderBrush" Value="White"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate></CheckBox.Template>
+                </CheckBox>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <TextBlock Text="改写模型" Style="{StaticResource Section}"/>
+          <Grid Name="ModelPanel">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <RadioButton Name="Client" Grid.Column="0" GroupName="Mode" MinHeight="90" IsChecked="true">
+              <DockPanel><Border Background="#E3DEFF" Width="40" Height="40" CornerRadius="11" VerticalAlignment="Center"><Viewbox Width="23" Height="23"><Canvas Width="24" Height="24"><Path Data="M4 4H20Q22 4 22 6V16H2V6Q2 4 4 4Z M1 19H23 M9 10L11 12 15 8" Stroke="#6345E8" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Border>
+              <StackPanel Margin="13,0,22,0" VerticalAlignment="Center"><TextBlock Text="复用客户端模型" FontWeight="Bold" FontSize="15"/><TextBlock Text="沿用当前模型和认证" Margin="0,5,0,0" Style="{StaticResource Hint}"/></StackPanel></DockPanel>
+            </RadioButton>
+<RadioButton Name="Custom" Grid.Column="2" GroupName="Mode" MinHeight="90" IsChecked="false">
+              <DockPanel><Border Background="#E9F3FF" Width="40" Height="40" CornerRadius="11" VerticalAlignment="Center"><Viewbox Width="23" Height="23"><Canvas Width="24" Height="24"><Path Data="M12 2L21 7V17L12 22 3 17V7Z M3 7L12 12 21 7 M12 12V22 M7.5 4.5L16.5 9.5" Stroke="#3986E5" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Border>
+              <StackPanel Margin="13,0,22,0" VerticalAlignment="Center"><TextBlock Text="独立改写模型" FontWeight="Bold" FontSize="15"/><TextBlock Text="单独设置接口和密钥" Margin="0,5,0,0" Style="{StaticResource Hint}"/></StackPanel></DockPanel>
+            </RadioButton>
+          </Grid>
+          <StackPanel Name="Flow">
+            <TextBlock Text="开启后如何工作" Style="{StaticResource Section}"/>
+            <Border Style="{StaticResource Card}" Padding="18,20,18,16">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="55"/><ColumnDefinition/><ColumnDefinition Width="55"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+                  <StackPanel Grid.Column="0">
+                    <Border Width="47" Height="47" CornerRadius="16" Background="#EBF4FF"><Viewbox Width="25" Height="25"><Canvas Width="24" Height="24"><Path Data="M12 4H5Q3 4 3 6V19Q3 21 5 21H18Q20 21 20 19V12 M9 12L18 3Q19 2 20 3L21 4Q22 5 21 6L12 15 8 16Z M16 5L19 8" Stroke="#3483EB" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Border>
+                    <TextBlock Text="输入原文" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,9,0,0"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <Border Width="47" Height="47" CornerRadius="16" Background="#EFEAFF"><Viewbox Width="25" Height="25"><Canvas Width="24" Height="24"><Path Data="M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3Z M19 2V8 M16 5H22 M20 17V21 M18 19H22" Stroke="#6A4EEF" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Border>
+                    <TextBlock Text="模型改写" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,9,0,0"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="4">
+                    <Border Width="47" Height="47" CornerRadius="16" Background="#E2F8F3"><Viewbox Width="25" Height="25"><Canvas Width="24" Height="24"><Path Data="M2 10L22 2 14 22 11 13Z M11 13L22 2" Stroke="#119A81" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Border>
+                    <TextBlock Text="发送新提示词" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,9,0,0"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,14,0,0" HorizontalAlignment="Center" Orientation="Horizontal" VerticalAlignment="Top"><Path VerticalAlignment="Center" Data="M0 0H34" Stroke="#B6BFD5" StrokeDashArray="3 3" StrokeThickness="1.3"/><Viewbox Width="19" Height="19"><Canvas Width="24" Height="24"><Path Data="M3 12H20 M15 7L20 12 15 17" Stroke="#ABB5CF" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></StackPanel><StackPanel Grid.Column="3" Margin="0,14,0,0" HorizontalAlignment="Center" Orientation="Horizontal" VerticalAlignment="Top"><Path VerticalAlignment="Center" Data="M0 0H34" Stroke="#B6BFD5" StrokeDashArray="3 3" StrokeThickness="1.3"/><Viewbox Width="19" Height="19"><Canvas Width="24" Height="24"><Path Data="M3 12H20 M15 7L20 12 15 17" Stroke="#ABB5CF" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></StackPanel>
+                </Grid>
+                <Border Height="1" Background="#EEF0F6" Margin="0,18,0,14"/>
+                <DockPanel><Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12 M12 11V16 M12 7.6V8" Stroke="#77839C" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Margin="8,0,0,0" Style="{StaticResource Hint}" Text="每次优化会额外调用一次模型。改写失败时会拦截本次发送，原文和结果保存在本机。"/></DockPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <Border Name="Fields" Visibility="Collapsed" Style="{StaticResource Card}" Padding="18,12" Margin="0,14,0,0">
+            <StackPanel>
+              <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="接口类型" FontWeight="SemiBold"/>
+                  <ComboBox Name="Protocol" SelectedIndex="0" Height="36" Padding="9,5" Background="White" BorderBrush="#E1E4EF" Margin="0,6,0,0">
+                    <ComboBox.Template><ControlTemplate TargetType="ComboBox">
+                      <Grid>
+                        <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Cursor="Hand">
+                          <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+                            <Border CornerRadius="8" BorderBrush="#DEE2F0" BorderThickness="1" Background="White">
+                              <Path Data="M0 0L5 5 10 0" Stroke="#56627B" StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0"/>
+                            </Border>
+                          </ControlTemplate></ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" VerticalAlignment="Center" Margin="11,0,26,0" IsHitTestVisible="False"/>
+                        <Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
+                          <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,2" Padding="6" Background="White" BorderBrush="#DDE0F0" BorderThickness="1" CornerRadius="8"><ItemsPresenter/></Border>
+                        </Popup>
+                      </Grid>
+                    </ControlTemplate></ComboBox.Template>
+                    <ComboBox.ItemContainerStyle><Style TargetType="ComboBoxItem"><Setter Property="Padding" Value="6,8"/></Style></ComboBox.ItemContainerStyle>
+                    <ComboBoxItem>OpenAI Responses</ComboBoxItem><ComboBoxItem>OpenAI Chat Completions</ComboBoxItem><ComboBoxItem>Anthropic Messages</ComboBoxItem>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="模型名称" FontWeight="SemiBold"/>
+                  <Border Style="{StaticResource Input}"><TextBox Name="Model" BorderThickness="0" AutomationProperties.Name="模型名称"/></Border>
+                  <TextBlock Name="ModelError" Visibility="Collapsed" Style="{StaticResource Hint}" Foreground="#B63347" Margin="0,4,0,0"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Margin="0,9,0,0" Text="模型服务地址" FontWeight="SemiBold"/>
+              <Border Style="{StaticResource Input}"><TextBox Name="Address" BorderThickness="0" AutomationProperties.Name="模型服务地址"/></Border>
+              <TextBlock Name="AddressError" Visibility="Collapsed" Style="{StaticResource Hint}" Foreground="#B63347" Margin="0,4,0,0"/>
+              <DockPanel Margin="0,9,0,0">
+                <CheckBox Name="ClearKey" Content="清除已保存的密钥" FontSize="12" Foreground="#64718A" DockPanel.Dock="Right" VerticalContentAlignment="Center"/>
+                <TextBlock Text="API Key" FontWeight="SemiBold"/>
+              </DockPanel>
+              <Border Style="{StaticResource Input}"><Grid>
+                <TextBlock Name="KeyHint" Text="请输入密钥" IsHitTestVisible="False" Foreground="#838BA0"/>
+                <PasswordBox Name="Key" BorderThickness="0" AutomationProperties.Name="API Key" Background="Transparent"/>
+              </Grid></Border>
+              <TextBlock Name="KeyError" Visibility="Collapsed" Style="{StaticResource Hint}" Foreground="#B63347" Margin="0,4,0,0"/>
+              <DockPanel Margin="0,10,0,0"><Viewbox Width="15" Height="15"><Canvas Width="24" Height="24"><Path Data="M12 2L20 5V11Q20 18 12 22Q4 18 4 11V5Z M8 11L11 14 16 9" Stroke="#727F99" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Style="{StaticResource Hint}" Margin="7,0,0,0" Text="密钥由当前 Windows 账户加密保存。测试仅发送固定示例。"/></DockPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+      </DockPanel>
+      <Grid Name="History" Grid.Row="1" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,15">
+          <Button Name="Refresh" DockPanel.Dock="Right" Padding="13,6"><StackPanel Orientation="Horizontal"><Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M20 10A8.5 8.5 0 1 0 19 17 M21 4V10H15" Stroke="#644EF0" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="刷新" Margin="7,0,0,0"/></StackPanel></Button>
+          <TextBlock VerticalAlignment="Center" Name="Count" Style="{StaticResource Hint}" Text="最近 10 条 · 仅保存在本机"/>
+        </DockPanel>
+        <Grid Grid.Row="1" Name="Compare">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="215"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Border Style="{StaticResource Card}" Padding="6">
+            <ListBox Name="List" Foreground="#384059" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" ScrollViewer.CanContentScroll="False">
+              <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                  <Border Name="tile" CornerRadius="9" Padding="11,12" Margin="0,1" Background="Transparent"><ContentPresenter/></Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="Background" Value="#F5F7FC"/></Trigger>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="tile" Property="Background" Value="#EDEAFF"/><Setter Property="Foreground" Value="#5841CD"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate></Setter.Value></Setter>
+              </Style></ListBox.ItemContainerStyle>
+              <ListBox.ItemTemplate><DataTemplate>
+                <StackPanel><DockPanel><TextBlock Text="{Binding Time}" FontSize="11" DockPanel.Dock="Right" Foreground="#727E98" VerticalAlignment="Center"/><TextBlock Text="{Binding Client}" FontWeight="SemiBold" FontSize="13"/></DockPanel>
+                <TextBlock Text="{Binding Preview}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis" FontSize="13"/></StackPanel>
+              </DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+          <Grid Grid.Column="2">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="16"/><RowDefinition Height="3*"/></Grid.RowDefinitions>
+            <TextBlock Name="Meta" TextWrapping="Wrap" Foreground="#59607E" Margin="2,1,0,13" FontSize="13"/>
+
+            <Border Grid.Row="1" Padding="17,15" Style="{StaticResource Card}" BorderBrush="#E3E6F0">
+              <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,13">
+                  <Button Name="Copy0" DockPanel.Dock="Right" FontSize="12" Padding="9,4"><StackPanel Orientation="Horizontal"><Viewbox Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M9 9H20V21H9Z M15 6V3H4V15H6" Stroke="#63708D" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="复制" Margin="5,0,0,0"/></StackPanel></Button>
+                  <Viewbox Width="19" Height="19"><Canvas Width="24" Height="24"><Path Data="M12 4H5Q3 4 3 6V19Q3 21 5 21H18Q20 21 20 19V12 M9 12L18 3Q19 2 20 3L21 4Q22 5 21 6L12 15 8 16Z M16 5L19 8" Stroke="#63708D" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
+                  <TextBlock Text="原始提示词" Foreground="#272E43" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </DockPanel>
+                <TextBox Name="Content0" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Foreground="#384059" FontSize="14" TextBlock.LineHeight="24"/>
+              </DockPanel>
+            </Border>
+
+            <Border Grid.Row="3" Padding="17,15" Style="{StaticResource Card}" BorderBrush="#DACFFB">
+              <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,13">
+                  <Button Name="Copy1" DockPanel.Dock="Right" FontSize="12" Padding="9,4"><StackPanel Orientation="Horizontal"><Viewbox Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M9 9H20V21H9Z M15 6V3H4V15H6" Stroke="#63708D" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="复制" Margin="5,0,0,0"/></StackPanel></Button>
+                  <Viewbox Width="19" Height="19"><Canvas Width="24" Height="24"><Path Data="M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3Z M19 2V8 M16 5H22 M20 17V21 M18 19H22" Stroke="#664AE6" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
+                  <TextBlock Text="优化后的提示词" Foreground="#644BE1" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </DockPanel>
+                <TextBox Name="Content1" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Foreground="#384059" FontSize="14" TextBlock.LineHeight="24"/>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+        <StackPanel Name="Empty" Grid.Row="1" VerticalAlignment="Center" Visibility="Collapsed">
+          <Viewbox Width="44" Height="44"><Canvas Width="24" Height="24"><Path Data="M3 11A9 9 0 1 1 5 18 M3 5V11H9 M12 7V12L15 14" Stroke="#8172EA" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Name="EmptyText" Margin="0,18,0,0" HorizontalAlignment="Center" Foreground="#62708A"/>
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>
