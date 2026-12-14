@@ -16,7 +16,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-[assembly: AssemblyVersion("0.5.8.0")]
+[assembly: AssemblyVersion("0.5.10.0")]
 [assembly: AssemblyProduct("PromptX")]
 [assembly: AssemblyTitle("PromptX 安装程序")]
 
@@ -61,7 +61,7 @@ internal static class PromptXSetup
     }
 
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         bool owner;
         using (var mutex = new Mutex(true, @"Local\PromptXDesktopInstaller", out owner))
@@ -70,7 +70,10 @@ internal static class PromptXSetup
             try
             {
                 var app = new Application();
-                BuildWindow(File.Exists(StateFile) && File.Exists(Service));
+                bool existing = File.Exists(StateFile) && File.Exists(Service);
+                BuildWindow(existing);
+                if (existing && Array.IndexOf(args, "--update") >= 0)
+                    window.Loaded += (s, e) => Find<Button>("Install").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 app.Run(window);
             }
             catch (Exception) { MessageBox.Show("安装程序无法打开，请重新下载安装包。", "PromptX"); }
@@ -87,9 +90,9 @@ internal static class PromptXSetup
         if (existing)
         {
             toggle.Visibility = Visibility.Collapsed;
-            Find<TextBlock>("OptionTitle").Text = "已安装 PromptX";
-            Find<TextBlock>("Description").Text = "沿用当前的模型和优化开关。安装完成后可以直接在设置页调整。";
-            install.Content = "检查安装并打开设置";
+            Find<TextBlock>("OptionTitle").Text = "更新 PromptX";
+            Find<TextBlock>("Description").Text = "沿用当前的模型、优化开关和记录。更新后会重新打开设置。";
+            install.Content = "更新并打开设置";
         }
         toggle.Checked += (s, e) =>
             Find<TextBlock>("Status").Text = "登录后后台服务自动启动。安装完成后，请重新打开正在使用的 AI 客户端。";
@@ -135,26 +138,49 @@ internal static class PromptXSetup
         using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(file));
     }
 
-    private static void InstallFile(string target)
+    private static void StageFile(string target, string staged)
     {
         string name = Path.GetFileName(target);
-        string staged = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
+        using (var compressed = new GZipStream(Resource(name + ".gz"), CompressionMode.Decompress))
+        using (var file = new FileStream(staged, FileMode.CreateNew, FileAccess.Write))
+            compressed.CopyTo(file);
+    }
+
+    private static void SwapFile(string staged, string target, string backup)
+    {
+        if (File.Exists(target)) File.Replace(staged, target, backup);
+        else File.Move(staged, target);
+    }
+
+    private static void RestoreFile(string target, string backup)
+    {
+        if (File.Exists(backup)) File.Replace(backup, target, null);
+        else File.Delete(target);
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    private static void WaitForProgram(string path, bool closeWindow)
+    {
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(path)))
         {
-            using (var compressed = new GZipStream(Resource(name + ".gz"), CompressionMode.Decompress))
-            using (var file = new FileStream(staged, FileMode.CreateNew, FileAccess.Write))
-                compressed.CopyTo(file);
-            if (!File.Exists(target)) { File.Move(staged, target); return; }
-            if (Hash(staged) == Hash(target)) return;
-            try { File.Replace(staged, target, null); }
-            catch (IOException)
+            using (process)
             {
-                throw new SetupError(target == Settings
-                    ? "请关闭 PromptX 设置窗口，再点重试。"
-                    : "旧版后台程序正在运行。请先在设置中关闭优化，重开 AI 客户端后再更新。");
+                string activePath;
+                try { activePath = process.MainModule.FileName; }
+                catch (System.ComponentModel.Win32Exception) { continue; }
+                catch (InvalidOperationException) { continue; }
+                if (!String.Equals(activePath, path, StringComparison.OrdinalIgnoreCase)) continue;
+                if (closeWindow) process.CloseMainWindow();
+                if (!process.WaitForExit(6000))
+                    throw new SetupError(closeWindow
+                        ? "请关闭 PromptX 设置窗口后重试。"
+                        : "PromptX 后台服务还在关闭，请稍后重试。");
             }
         }
-        finally { if (File.Exists(staged)) File.Delete(staged); }
     }
 
     private static Dictionary<string,object> Run(string command)
@@ -168,7 +194,8 @@ internal static class PromptXSetup
         {
             var output = child.StandardOutput.ReadToEndAsync();
             var errors = child.StandardError.ReadToEndAsync();
-            child.WaitForExit();
+            if (!child.WaitForExit(30000))
+                throw new SetupError("等待 PromptX 后台服务超时，请稍后重试。");
             if (child.ExitCode != 0)
             {
                 if (errors.Result.Contains("EADDRINUSE"))
@@ -205,8 +232,7 @@ internal static class PromptXSetup
         Directory.CreateDirectory(DirectoryPath);
         bool initialized = File.Exists(Service) && File.Exists(StateFile)
             && File.Exists(Path.Combine(Path.GetDirectoryName(StateFile), "automatic.json"));
-        InstallFile(Settings);
-        InstallFile(Service);
+        InstallPrograms(initialized);
         var notices = new List<string>();
         if (!initialized)
         {
@@ -219,8 +245,6 @@ internal static class PromptXSetup
                     ? "Codex 需要可用的模型服务地址（base_url）才能接入。"
                     : "Claude Code 需要配置 ANTHROPIC_BASE_URL 才能接入。");
         }
-        else Run("gateway-open-settings");
-
         if (!AddShortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs)))
             notices.Add(@"开始菜单快捷方式创建失败，可从 %LOCALAPPDATA%\PromptX 打开设置。");
         if (desktop && !AddShortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)))
@@ -231,5 +255,71 @@ internal static class PromptXSetup
             catch (SetupError error) { notices.Add(error.Message); }
         }
         return String.Join(Environment.NewLine, notices);
+    }
+
+    private static void InstallPrograms(bool initialized)
+    {
+        string suffix = "." + Guid.NewGuid().ToString("N");
+        string stagedSettings = Settings + suffix + ".tmp", stagedService = Service + suffix + ".tmp";
+        string settingsBackup = Settings + suffix + ".bak", serviceBackup = Service + suffix + ".bak";
+        bool settingsReplaced = false, serviceReplaced = false, restart = false;
+        string resumeCommand = "gateway-open-settings";
+        try
+        {
+            StageFile(Settings, stagedSettings);
+            StageFile(Service, stagedService);
+            if (File.Exists(Settings))
+            {
+                Version current = AssemblyName.GetAssemblyName(Settings).Version;
+                Version incoming = AssemblyName.GetAssemblyName(stagedSettings).Version;
+                if (current > incoming) throw new SetupError("当前安装版本更新，请从开始菜单打开 PromptX 设置。");
+            }
+            bool newSettings = !File.Exists(Settings) || Hash(Settings) != Hash(stagedSettings);
+            bool newService = !File.Exists(Service) || Hash(Service) != Hash(stagedService);
+            if (initialized && newService)
+            {
+                var state = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(StateFile));
+                if (state.ContainsKey("enabled") && Convert.ToBoolean(state["enabled"]))
+                    resumeCommand = "gateway-start";
+                restart = true;
+                Run("gateway-stop");
+                WaitForProgram(Service, false);
+            }
+            if (newSettings)
+            {
+                WaitForProgram(Settings, true);
+                SwapFile(stagedSettings, Settings, settingsBackup);
+                settingsReplaced = true;
+            }
+            if (newService)
+            {
+                SwapFile(stagedService, Service, serviceBackup);
+                serviceReplaced = true;
+            }
+            if (initialized) Run(resumeCommand);
+            TryDelete(settingsBackup);
+            TryDelete(serviceBackup);
+        }
+        catch
+        {
+            try
+            {
+                if (serviceReplaced && initialized)
+                {
+                    Run("gateway-stop");
+                    WaitForProgram(Service, false);
+                }
+                if (serviceReplaced) RestoreFile(Service, serviceBackup);
+                if (settingsReplaced) RestoreFile(Settings, settingsBackup);
+                if (restart) Run(resumeCommand);
+            }
+            catch (Exception) { throw new SetupError("更新未完成，原版本备份仍在安装目录。请重新运行新版安装包。"); }
+            throw;
+        }
+        finally
+        {
+            TryDelete(stagedSettings);
+            TryDelete(stagedService);
+        }
     }
 }

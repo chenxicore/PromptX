@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using System.Reflection;
 using System.IO;
 using System.Net.Http;
@@ -14,7 +15,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-[assembly: AssemblyVersion("0.5.7.0")]
+[assembly: AssemblyVersion("0.5.10.0")]
 
 internal static class PromptXSettings
 {
@@ -23,6 +24,9 @@ internal static class PromptXSettings
     private static string Root;
     private static string Origin;
     private static string HistoryPath;
+    private static DateTime historyLastWriteUtc;
+    private static long historyLength = -1;
+    private static DispatcherTimer historyTimer;
     private static Window window;
     private static bool savedEnabled;
     private static bool ready;
@@ -122,6 +126,10 @@ internal static class PromptXSettings
         Find<Button>("Save").Click += async (s,e) => await Submit(false);
         Find<Button>("Test").Click += async (s,e) => await Submit(true);
         Find<Button>("Refresh").Click += (s,e) => LoadHistory();
+        Find<Button>("Update").Click += async (s,e) => await PromptXUpdate.Check(window, Find<Button>("Update"));
+        historyTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        historyTimer.Tick += (s,e) => LoadHistory(onlyWhenChanged: true);
+        window.Closed += (s,e) => historyTimer.Stop();
         Find<ListBox>("List").SelectionChanged += (s,e) => ShowRecord();
         Find<Button>("Copy0").Click += async (s,e) => await Copy(0);
         Find<Button>("Copy1").Click += async (s,e) => await Copy(1);
@@ -138,7 +146,12 @@ internal static class PromptXSettings
     private static void Page(bool history) {
         Visible("History", history); Visible("Settings", !history);
         Label("Heading").Text = history ? "优化记录" : "优化设置";
-        if(history) LoadHistory();
+        if (history) {
+            LoadHistory();
+            historyTimer.Start();
+        } else {
+            historyTimer.Stop();
+        }
     }
     private static void Hint() {
         Key.IsEnabled = Clear.IsChecked != true;
@@ -277,13 +290,20 @@ internal static class PromptXSettings
         public string Time { get; set; }
         public string Client { get; set; }
         public string Preview { get; set; }
-        public string Original, Optimized, Detail;
+        public string Original, Optimized, Detail, Timestamp;
     }
-    private static void LoadHistory() {
+    private static void LoadHistory(bool onlyWhenChanged = false) {
+        var list = Find<ListBox>("List");
+        var selected = list.SelectedItem as Entry;
         var items = new List<Entry>();
         string message = "还没有优化记录，成功改写后会显示在这里。";
         try {
-            if(File.Exists(HistoryPath)) {
+            var snapshot = String.IsNullOrEmpty(HistoryPath) ? null : new FileInfo(HistoryPath);
+            bool exists = snapshot != null && snapshot.Exists;
+            var lastWrite = exists ? snapshot.LastWriteTimeUtc : DateTime.MinValue;
+            long length = exists ? snapshot.Length : -1;
+            if (onlyWhenChanged && lastWrite == historyLastWriteUtc && length == historyLength) return;
+            if (exists) {
                 var serializer = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue };
                 using (var file = new FileStream(HistoryPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (var reader = new StreamReader(file, Encoding.UTF8)) {
@@ -294,19 +314,31 @@ internal static class PromptXSettings
                         string original = record["original_prompt"], optimized = record["optimized_prompt"];
                         string method = record["delivery"] == "replace_input" ? "发送前替换" : "旧版附加上下文";
                         items.Add(new Entry { Client=client, Time=date.LocalDateTime.ToString("MM-dd  HH:mm"),
-                          Original=original, Optimized=optimized, Preview=original.Replace("\r"," ").Replace("\n"," ").Trim(),
+                          Timestamp=record["timestamp"], Original=original, Optimized=optimized, Preview=original.Replace("\r"," ").Replace("\n"," ").Trim(),
                           Detail=client + "   ·   " + date.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss") + "   ·   " + method + (original == optimized ? "   ·   保留原文" : "") });
                         if (items.Count >= 10) break;
                     }
                 }
             }
-        } catch { items.Clear(); message = "暂时无法读取本地记录，请稍后刷新。"; }
+            historyLastWriteUtc = lastWrite;
+            historyLength = length;
+        } catch {
+            if (onlyWhenChanged) return;
+            items.Clear();
+            historyLength = -1;
+            message = "暂时无法读取本地记录，稍后会自动重试。";
+        }
         Label("Count").Text = "显示最近 " + items.Count + " 条    ·    完整日志保存在本机";
         Label("EmptyText").Text = message;
         Visible("Empty",items.Count == 0); Visible("Compare",items.Count > 0);
-        var list = Find<ListBox>("List");
         list.ItemsSource = items;
-        if(items.Count > 0) { list.SelectedIndex = 0; list.ScrollIntoView(items[0]); }
+        if (items.Count > 0) {
+            int index = selected == null ? 0 : items.FindIndex(item =>
+                item.Timestamp == selected.Timestamp && item.Client == selected.Client &&
+                item.Original == selected.Original && item.Optimized == selected.Optimized);
+            list.SelectedIndex = Math.Max(index, 0);
+            list.ScrollIntoView(list.SelectedItem);
+        }
     }
     private static void ShowRecord() {
         var entry = Find<ListBox>("List").SelectedItem as Entry;

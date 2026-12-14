@@ -1,12 +1,14 @@
 # PromptX for Windows
 
-The 0.5.8 installer contains PromptX Desktop 0.5.7 and the 0.5.5 local gateway.
+The 0.5.10 installer includes PromptX Desktop 0.5.10 and the 0.5.5 local gateway.
 
 PromptX rewrites each manually submitted message **before the task model receives it**. Codex and Claude Code send requests through a local replacement gateway. pi replaces its input in the extension input event.
 
 ## Windows install
 
-Double-click **PromptX-Setup-0.5.8-Windows-x64.exe**. Select **安装后开启自动优化** to use the existing client models immediately, then click **安装并打开设置**. New installations start with optimization off unless you select the switch. Reopen any running AI clients to load their new settings. To open the settings window later, search for **PromptX 设置** in the Windows Start menu.
+[Download the latest Windows x64 release](https://github.com/chenxicore/PromptX/releases/latest) and run the installer. Select **安装后开启自动优化** to use the existing client models immediately, then click **安装并打开设置**. New installations start with optimization off unless you select the switch. Reopen any running AI clients to load their new settings. To open the settings window later, search for **PromptX 设置** in the Windows Start menu.
+
+From v0.5.10, click **检查更新** in the settings sidebar. After confirmation the app downloads and verifies the latest Windows installer, updates the existing installation and reopens Settings. The upgrade keeps the existing configuration and history. Older installers that you downloaded are ordinary files and can be removed from the download folder when you no longer need them.
 
 The installer includes both executables and needs no Node.js runtime on the target computer. Run `node build-setup.mjs` after `npm run build:exe` to build it from source on Windows.
 
@@ -28,13 +30,13 @@ powershell -ExecutionPolicy Bypass -File .\install-exe.ps1
 
 The installer copies both executables to `%LOCALAPPDATA%\PromptX`, installs the pi extension, and starts the local gateway. Automatic optimization is off on first install. Enable it in Settings and reopen Codex or Claude Code to load the replacement endpoint.
 
-When updating an existing installation, the installer reports whether a running process is holding either executable open. Turn off optimization, reopen the AI clients to load their original endpoints, and use `promptx gateway-stop` before updating a running gateway.
+When using the PowerShell installer to update the gateway executable, turn off optimization, reopen the AI clients to load their original endpoints, and use `promptx gateway-stop` before updating.
 
 ## Control panel
 
 Run `PromptX-Settings.exe` or `promptx ui` to open the native Windows settings window. It lets you:
 
-- Open **优化记录** to compare and copy the original prompt and rewrite. The local history contains the ten most recent successful automatic rewrites across clients, newest first. Failures, manual previews and delivery events are skipped. A rewrite does not guarantee upstream delivery. The rolling file `audit.recent-10.json` sits beside the full audit log in plain text. It is rebuilt from that log at startup and updated after each successful rewrite. Older audit entries remain available in the full log.
+- Open **优化记录** to compare and copy the original prompt and rewrite. The page updates automatically while open. The local history contains the ten most recent successful automatic rewrites across clients, newest first. Failures, manual previews and delivery events are skipped. A rewrite does not guarantee upstream delivery. The rolling file `audit.recent-10.json` sits beside the full audit log in plain text. It is rebuilt from that log at startup and updated after each successful rewrite. Older audit entries remain available in the full log.
 - Turn automatic prompt replacement on or off. Turning it off restores the original Codex/Claude endpoints; pi passes input through. Turning it on routes supported clients through PromptX again.
 - Run `promptx gateway-stop` to stop PromptX and restore the original Codex/Claude endpoints, so those clients connect directly while PromptX is stopped. Run `promptx gateway-start` to start PromptX and enable replacement again.
 - Reuse each current client request's model and authentication, or configure a separate rewrite model with an OpenAI Responses, OpenAI Chat Completions, or Anthropic Messages endpoint.

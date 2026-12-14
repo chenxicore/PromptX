@@ -60,7 +60,8 @@ if (process.platform === "win32" && fs.existsSync(frameworkCompiler)) {
     ...["WindowsBase", "PresentationCore", "PresentationFramework"].map(lib => "/reference:" + path.join(path.dirname(frameworkCompiler), "WPF", lib + ".dll")),
     "/win32icon:" + path.join(root, "native", "PromptX.ico"),
     ...["Settings.xaml", "mark.png", "banner.png"].map(name => "/resource:" + path.join(root, "native", name) + "," + name),
-    settingsSource
+    settingsSource,
+    path.join(root, "native", "PromptXUpdate.cs")
   ]);
   console.log(`Built ${settingsOutput}`);
 } else if (process.argv.includes("--settings-only")) {
