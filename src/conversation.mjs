@@ -27,12 +27,12 @@ export function compactConversation(messages, options = {}) {
   return result.reverse();
 }
 
-const transcriptPaths = new Map();
 export function findCodexTranscript(sessionId, codexHome) {
   if (!/^[a-f0-9-]{32,36}$/i.test(sessionId || "")) return undefined;
-  const key = path.resolve(codexHome, "sessions", sessionId);
-  const cached = transcriptPaths.get(key);
-  if (cached && fs.existsSync(cached)) return cached;
+  // A resumed desktop thread appends a segment UUID. A cached path can
+  // still exist long after the client has switched to a new segment.
+  const match = new RegExp(`(?:^|[-_])${sessionId}(?:_[0-9a-f-]{32,36})?\\.jsonl$`, "i");
+  let newest, modified = -1;
   const pending = [path.join(codexHome, "sessions")];
   let inspected = 0;
   while (pending.length && inspected++ < 3000) {
@@ -41,14 +41,16 @@ export function findCodexTranscript(sessionId, codexHome) {
     try { entries = fs.readdirSync(directory, { withFileTypes: true }); } catch { continue; }
     for (const entry of entries) {
       if (entry.isDirectory()) pending.push(path.join(directory, entry.name));
-      else if (entry.isFile() && entry.name.endsWith(`${sessionId}.jsonl`)) {
+      else if (entry.isFile() && match.test(entry.name)) {
         const file = path.join(directory, entry.name);
-        transcriptPaths.set(key, file);
-        if (transcriptPaths.size > 128) transcriptPaths.delete(transcriptPaths.keys().next().value);
-        return file;
+        try {
+          const time = fs.statSync(file).mtimeMs;
+          if (time > modified) { modified = time; newest = file; }
+        } catch { /* A session may be archived during discovery. */ }
       }
     }
   }
+  return newest;
 }
 
 export function readConversation(event, options = {}) {

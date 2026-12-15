@@ -348,8 +348,9 @@
               </DataTemplate></ListBox.ItemTemplate>
             </ListBox>
           </Border>
-          <Grid Grid.Column="2">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="16"/><RowDefinition Height="3*"/></Grid.RowDefinitions>
+          <ScrollViewer Name="CompareScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <Grid Height="{Binding ActualHeight, ElementName=CompareScroll}" MinHeight="490">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="12"/><RowDefinition Height="3*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <TextBlock Name="Meta" TextWrapping="Wrap" Foreground="#59607E" Margin="2,1,0,13" FontSize="13"/>
 
             <Border Grid.Row="1" Padding="17,15" Style="{StaticResource Card}" BorderBrush="#E3E6F0">
@@ -373,7 +374,30 @@
                 <TextBox Name="Content1" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Foreground="#384059" FontSize="14" TextBlock.LineHeight="24"/>
               </DockPanel>
             </Border>
+            <Border Name="Review" Grid.Row="4" Style="{StaticResource Card}" Visibility="Collapsed" Margin="0,12,0,0" Padding="14,10">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock Name="ReviewType" DockPanel.Dock="Right" FontSize="12" Foreground="#644BE1" TextTrimming="CharacterEllipsis" MaxWidth="210"/>
+                  <TextBlock FontSize="13" FontWeight="SemiBold" Text="模型自检" ToolTip="由改写模型生成，仅供参考，不代表公司评分。"/>
+                </DockPanel>
+                <UniformGrid Columns="5" Margin="0,7,0,6">
+                  <UniformGrid.Resources><Style TargetType="TextBlock"><Setter Property="TextAlignment" Value="Center"/><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#59607E"/></Style></UniformGrid.Resources>
+                  <StackPanel><TextBlock Text="意图清晰"/><TextBlock Name="Check0" FontWeight="SemiBold"/></StackPanel>
+                  <StackPanel><TextBlock Text="上下文"/><TextBlock Name="Check1" FontWeight="SemiBold"/></StackPanel>
+                  <StackPanel><TextBlock Text="约束精确"/><TextBlock Name="Check2" FontWeight="SemiBold"/></StackPanel>
+                  <StackPanel><TextBlock Text="语义准确"/><TextBlock Name="Check3" FontWeight="SemiBold"/></StackPanel>
+                  <StackPanel><TextBlock Text="可操作"/><TextBlock Name="Check4" FontWeight="SemiBold"/></StackPanel>
+                </UniformGrid>
+                <ScrollViewer Name="ReviewScroll" VerticalScrollBarVisibility="Auto" MaxHeight="62">
+                  <StackPanel>
+                    <TextBlock Name="Improvements" TextWrapping="Wrap" Foreground="#384059" LineHeight="19" FontSize="12"/>
+                    <TextBlock Name="Missing" TextWrapping="Wrap" Foreground="#95510F" LineHeight="19" FontSize="12"/>
+                  </StackPanel>
+                </ScrollViewer>
+              </StackPanel>
+            </Border>
           </Grid>
+          </ScrollViewer>
         </Grid>
         <StackPanel Name="Empty" Grid.Row="1" VerticalAlignment="Center" Visibility="Collapsed">
           <Viewbox Width="44" Height="44"><Canvas Width="24" Height="24"><Path Data="M3 11A9 9 0 1 1 5 18 M3 5V11H9 M12 7V12L15 14" Stroke="#8172EA" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Name="EmptyText" Margin="0,18,0,0" HorizontalAlignment="Center" Foreground="#62708A"/>

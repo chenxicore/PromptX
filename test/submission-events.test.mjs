@@ -119,7 +119,7 @@ test("Codex verifies a current UserMessage in the same root turn before starting
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const thread_id = randomUUID(), turn_id = randomUUID();
   fs.mkdirSync(path.join(home, "sessions"));
-  const file = path.join(home, "sessions", "rollout-" + randomUUID() + "_" + thread_id + ".jsonl");
+  let file = path.join(home, "sessions", "rollout-" + randomUUID() + "_" + thread_id + ".jsonl");
   const metadata = { request_kind: "turn", agent_name: "/root", thread_id, turn_id };
   const { options, edits } = fixture();
   const run = async (overrides = {}, input = [user("continue")]) => {
@@ -146,4 +146,13 @@ test("Codex verifies a current UserMessage in the same root turn before starting
   append({ type: "task_complete", turn_id });
   assert.equal((await run()).changed, false);
   assert.equal(edits.length, 1);
+  // The desktop keeps the original file and resumes into a new segment.
+  fs.utimesSync(file, new Date(0), new Date(0));
+  file = path.join(home, "sessions", "rollout-" + thread_id + "_" + randomUUID() + ".jsonl");
+  const resumed = randomUUID();
+  append({ type: "task_started", turn_id: resumed, turn_attribution: { turn_trigger: "composer" } });
+  append({ type: "item_completed", thread_id, turn_id: resumed, item: { type: "UserMessage", content: [{ type: "text", text: "continue" }] } });
+  assert.equal((await run()).changed, false);
+  assert.equal((await run({ turn_id: resumed })).changed, true);
+  assert.equal(edits.length, 2);
 });

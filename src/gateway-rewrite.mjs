@@ -52,14 +52,21 @@ export async function rewriteGatewayInput(input, descriptor, { callModel, timeou
   if (diagnostics.attempts[0].compatibility_retry || !first.fallback || remaining < MIN_RETRY_TIME_MS) return first;
 
   // Retry with the same source and validation rules. Never forward the rejected rewrite.
+  return generate({ ...prepared, system: correctionInstructions(prepared.system, first.validation.flags) }, remaining);
+}
+
+export function correctionInstructions(system, flags) {
   const correction = [
     "第一次输出未通过校验。请重新生成 JSON。",
     "仅输出一个合法 JSON 对象，不加说明或 Markdown。字符串内换行必须转义为 \\n。简短回复和数字也要使用完整结构。",
-    '结构示例：{"optimized_prompt":"请检查订单。","task_type":"检查","clarifying_questions":[],"changes":[],"context_bindings":[],"preserved_constraints":[]}。使用本次请求的内容，禁止照抄示例。',
+    '结构示例：{"optimized_prompt":"请检查订单。","task_type":"检查","clarifying_questions":[],"changes":[],"context_bindings":[],"preserved_constraints":[],"level":"标准","checks":{"意图清晰":"已清楚","上下文":"已清楚","约束精确":"不适用","语义准确":"已清楚","可操作":"已清楚"}}。使用本次请求的内容，禁止照抄示例。',
     "逐字保留原文的数字、单位和明确限制。上下文引用必须与提供的原句一致，无法核实的指代保留原样。",
-    "校验项：" + first.validation.flags.join(", ")
+    ...(flags.includes("unsupported_context_binding") ? [
+      "上次的历史引用无法核实。这次保留原指代，不根据历史补充对象或事实，context_bindings 必须为 []。只整理最新请求的问法，必要时可原样保留。"
+    ] : []),
+    "校验项：" + flags.join(", ")
   ].join("\n");
-  return generate({ ...prepared, system: prepared.system + "\n\n" + correction }, remaining);
+  return system + "\n\n" + correction;
 }
 
 export function describeGatewayBlock(reason) {
@@ -76,7 +83,7 @@ export function describeGatewayBlock(reason) {
   if (reason === "numeric_constraint_lost")
     return "PromptX 改写未保留原文中的数字或单位，本次消息未发送。请重试，或关闭自动优化后发送。";
   if (reason === "unsupported_context_binding")
-    return "PromptX 无法核实改写使用的上下文，本次消息未发送。请重试，或关闭自动优化后发送。";
+    return "PromptX 无法在对话历史中核实改写引用的内容，消息未发送。请明确指代对象或重试。";
   if (reason === "historical_constraint_lost" || reason === "explicit_constraint_lost")
     return "PromptX 改写遗漏了用户要求，本次消息未发送。请重试，或关闭自动优化后发送。";
   return "PromptX 未能完成改写，本次消息未发送（" + reason + "）。请重试，或关闭自动优化后发送。";

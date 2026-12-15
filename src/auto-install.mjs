@@ -95,7 +95,7 @@ function run(command, input, timeoutMs = 10000) {
   });
 }
 
-async function completeUsingHost(ctx, request, signal) {
+async function completeUsingHost(ctx, request, signal, budget) {
   const context = { systemPrompt: request.system, messages: [{ role: "user", content: request.user, timestamp: Date.now() }] };
   if (!ctx.model) throw new Error("No selected model");
   const options = { signal };
@@ -108,13 +108,14 @@ async function completeUsingHost(ctx, request, signal) {
     return { ...payload, ...patch };
   };
   const send = async () => {
+    budget.attempts++;
     if (typeof ctx.modelRegistry.complete === "function") return ctx.modelRegistry.complete(ctx.model, context, options);
     let sdk;
     try { sdk = await import("@earendil-works/pi-ai"); } catch { sdk = await import("@mariozechner/pi-ai"); }
     const apiKey = await ctx.modelRegistry.getApiKey(ctx.model);
     return sdk.complete(ctx.model, context, { apiKey, ...options });
   };
-  const rejected = message => applied && !signal.aborted && /(?:400|422)/.test(message) &&
+  const rejected = message => budget.attempts === 1 && applied && !signal.aborted && /(?:400|422)/.test(message) &&
     String(message).includes(field) && /unsupported|not supported|unknown (?:field|parameter)|unrecognized|不支持/i.test(message);
   try {
     const response = await send();
@@ -126,12 +127,36 @@ async function completeUsingHost(ctx, request, signal) {
   return send();
 }
 
+async function rewriteUsingHost(ctx, request, input) {
+  const controller = new AbortController();
+  const deadline = Date.now() + 40000;
+  const timer = setTimeout(() => controller.abort(), 40000);
+  const budget = { attempts: 0 };
+  try {
+    for (;;) {
+      let response;
+      try {
+        response = await completeUsingHost(ctx, request, controller.signal, budget);
+      } catch { response = null; }
+      if (!response || controller.signal.aborted || ["error", "aborted"].includes(response.stopReason)) {
+        const rewrite_failure = controller.signal.aborted ? "client_model_timeout" : "client_model_request_failed";
+        return await run("accept", { ...input, attempts: budget.attempts, rewrite_failure });
+      }
+      const raw = (response.content || []).filter(block => block.type === "text").map(block => block.text).join("");
+      const retry_allowed = budget.attempts === 1 && deadline - Date.now() > 1000;
+      const checked = await run("accept", { ...input, raw_rewrite: raw, attempts: budget.attempts, retry_allowed });
+      if (!checked.retrySystem || !retry_allowed) return checked;
+      request = { ...request, system: checked.retrySystem };
+    }
+  } finally { clearTimeout(timer); }
+}
+
 export default function promptxAuto(pi) {
   pi.on("input", async (event, ctx) => {
     if (event.source !== "interactive" || !event.text?.trim() || process.env.PROMPTX_INTERNAL === "1") return { action: "continue" };
     let settings;
     try { settings = await run("is-enabled", {}); if (!settings.enabled) return { action: "continue" }; }
-    catch { ctx.ui.notify?.("PromptX: settings unavailable; using the original input", "warning"); return { action: "continue" }; }
+    catch { ctx.ui.notify?.("PromptX 无法读取设置，本次将使用原始输入。", "warning"); return { action: "continue" }; }
     const messages = (ctx.sessionManager?.getBranch() || []).filter(entry => entry.type === "message" && ["user", "assistant"].includes(entry.message?.role)).slice(-24).map(entry => ({ role: entry.message.role, content: typeof entry.message.content === "string" ? entry.message.content : (entry.message.content || []).filter(block => block.type === "text").map(block => block.text).join(String.fromCharCode(10)) }));
     const input = { user_prompt: event.text, messages, client: "pi", model: ctx.model?.id, api: ctx.model?.api };
     try {
@@ -139,19 +164,13 @@ export default function promptxAuto(pi) {
       if (request.skip) return { action: "continue" };
       input.user_prompt = request.original_prompt;
       input.messages = request.messages;
-      let result;
-      if (settings.optimizerMode === "custom") {
-        result = await run("rewrite-custom", { ...input, messages: request.messages }, 45000);
-      } else {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 40000);
-        let response;
-        try { response = await completeUsingHost(ctx, request, controller.signal); } finally { clearTimeout(timer); }
-        if (response.stopReason === "error" || response.stopReason === "aborted") throw new Error("Model rewrite failed");
-        const raw = (response.content || []).filter(block => block.type === "text").map(block => block.text).join("");
-        result = await run("accept", { ...input, messages: request.messages, raw_rewrite: raw });
+      const result = settings.optimizerMode === "custom"
+        ? await run("rewrite-custom", input, 45000)
+        : await rewriteUsingHost(ctx, request, input);
+      if (result.fallback || result.validation?.valid !== true) {
+        ctx.ui.notify?.(result.message || "PromptX 改写校验未通过，本次消息未发送。", "error");
+        return { action: "handled" };
       }
-      if (result.fallback) throw new Error("Rewrite validation failed");
       let rendered = event.text;
       if (result.optimized_prompt !== input.user_prompt) {
         rendered = "";
@@ -164,8 +183,7 @@ export default function promptxAuto(pi) {
       }
       return { action: "transform", text: rendered, images: event.images };
     } catch {
-      await run("accept", { ...input, raw_rewrite: null }).catch(() => {});
-      ctx.ui.notify?.("PromptX: rewrite failed; message blocked. Retry after checking the model connection.", "error");
+      ctx.ui.notify?.("PromptX 本地改写程序运行异常，消息未发送。请检查安装或重新加载 Pi 扩展。", "error");
       return { action: "handled" };
     }
   });
@@ -205,7 +223,9 @@ export function upgradePiExtension(options = {}) {
   const header = text => text.split("\n").slice(0, 4).join("\n");
   if (header(current) !== header(next)) return false;
   const hash = createHash("sha256").update(current.split("\n").slice(4).join("\n")).digest("hex");
-  if (!["328df07ac3beb1b03577a58886509b7540ba582fd0176202471f9603f16c7fee", "40bbc4a040ab07683826b5d631d9981aa1273827e7e8934f5092d3526d9ddc50"].includes(hash)) return false;
+  if (!["1f66b4584949d483fc914ff2738c8f0862b15403d66182e2cedcb629a69c284a",
+    "328df07ac3beb1b03577a58886509b7540ba582fd0176202471f9603f16c7fee",
+    "40bbc4a040ab07683826b5d631d9981aa1273827e7e8934f5092d3526d9ddc50"].includes(hash)) return false;
   writeBackedUp(file, next);
   return true;
 }

@@ -15,6 +15,22 @@ function event(n) {
   return { client: "codex", type: "gateway_submission", delivery: "replace_input", original_prompt: String(n), optimized_prompt: "结果" + n, result: { validation: { valid: true } } };
 }
 
+test("review details are flat strings and older entries stay readable", t => {
+  const { auditPath } = fixture(t);
+  writeAudit({ auditPath }, event(1));
+  const item = event(2);
+  Object.assign(item.result, { task_type: "调试", level: "标准", checks: { 上下文: "待补充" },
+    changes: ["说明排查目标"], clarifying_questions: ["有没有日志？"] });
+  writeAudit({ auditPath }, item);
+  const [current, old] = recentSubmissions(auditPath);
+  assert.equal(current.check_上下文, "待补充");
+  assert.equal(current.improvements, "说明排查目标");
+  assert.equal(current.missing, "有没有日志？");
+  assert.equal(current.level, "标准");
+  assert.ok(Object.values(current).every(v => typeof v === "string"));
+  assert.equal(old.level, undefined);
+});
+
 test("rolling window keeps 10 successful automatic submissions across clients without changing audit", t => {
   const config = fixture(t);
   for (let i = 1; i <= 11; i++) writeAudit(config, event(i));

@@ -15,7 +15,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-[assembly: AssemblyVersion("0.5.21.0")]
+[assembly: AssemblyVersion("0.5.23.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 [assembly: AssemblyProduct("PromptX")]
 [assembly: AssemblyTitle("PromptX")]
@@ -390,6 +390,7 @@ internal static class PromptXSettings
         public string Client { get; set; }
         public string Preview { get; set; }
         public string Original, Optimized, Detail, Timestamp;
+        public Dictionary<string,string> Record;
     }
     private static void LoadHistory(bool onlyWhenChanged = false) {
         var list = Find<ListBox>("List");
@@ -409,10 +410,10 @@ internal static class PromptXSettings
                     foreach(var record in serializer.Deserialize<List<Dictionary<string,string>>>(reader.ReadToEnd())) {
                         DateTimeOffset date;
                         DateTimeOffset.TryParse(record["timestamp"],out date);
-                        string client = record["client"] == "codex" ? "Codex" : record["client"] == "claude" ? "Claude Code" : record["client"];
+                        string client = record["client"] == "codex" ? "Codex" : record["client"] == "claude" ? "Claude Code" : record["client"] == "pi" ? "Pi" : record["client"];
                         string original = record["original_prompt"], optimized = record["optimized_prompt"];
                         string method = record["delivery"] == "replace_input" ? "发送前替换" : "旧版附加上下文";
-                        items.Add(new Entry { Client=client, Time=date.LocalDateTime.ToString("MM-dd  HH:mm"),
+                        items.Add(new Entry { Record=record, Client=client, Time=date.LocalDateTime.ToString("MM-dd  HH:mm"),
                           Timestamp=record["timestamp"], Original=original, Optimized=optimized, Preview=original.Replace("\r"," ").Replace("\n"," ").Trim(),
                           Detail=client + "   ·   " + date.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss") + "   ·   " + method + (original == optimized ? "   ·   保留原文" : "") });
                         if (items.Count >= 10) break;
@@ -442,7 +443,28 @@ internal static class PromptXSettings
     private static void ShowRecord() {
         var entry = Find<ListBox>("List").SelectedItem as Entry;
         if(entry == null) return;
+        Find<ScrollViewer>("CompareScroll").ScrollToTop();
         Label("Meta").Text = entry.Detail;
+        var record = entry.Record;
+        bool review = record.ContainsKey("level");
+        Visible("Review", review);
+        if (review) {
+            string type = record["task"], level = record["level"];
+            Label("ReviewType").Text = type + (level.Length == 0 ? "" : "   ·   " + level + "改写");
+            string[] dimensions = { "意图清晰", "上下文", "约束精确", "语义准确", "可操作" };
+            for (int i = 0; i < dimensions.Length; i++) {
+                string value;
+                if (!record.TryGetValue("check_" + dimensions[i], out value)) value = "未评估";
+                var status = Label("Check" + i);
+                status.Text = value;
+                status.Foreground = (Brush)new BrushConverter().ConvertFromString(value == "待补充" ? "#A45710" :
+                    value == "已改善" ? "#6241D4" : value == "已清楚" ? "#137966" : "#68758C");
+            }
+            Label("Improvements").Text = entry.Original.Trim() == entry.Optimized.Trim() ? "本次保留原文。" : record["improvements"];
+            Label("Missing").Text = record["missing"].Length > 0 ? "待补充  ·  " + record["missing"] : "";
+            Visible("Missing", record["missing"].Length > 0);
+            Find<ScrollViewer>("ReviewScroll").ScrollToTop();
+        }
         for(int i=0;i<2;i++) {
             var box = Find<TextBox>("Content"+i);
             box.Text = i == 0 ? entry.Original : entry.Optimized;

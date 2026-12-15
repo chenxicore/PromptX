@@ -1,6 +1,6 @@
 # PromptX for Windows
 
-The local 0.5.21 installer includes PromptX Desktop and gateway 0.5.21.
+The local 0.5.23 installer includes PromptX Desktop and gateway 0.5.23.
 
 PromptX rewrites confirmed user submissions **before the task model receives them**. Codex and Claude Code send requests through a local replacement gateway. Pi replaces interactive input in its extension.
 
@@ -58,9 +58,11 @@ Custom API keys are encrypted with Windows DPAPI for the current Windows account
 
 ## What happens to each message
 
+The editor adapts the rewrite to the task. Simple questions can stay unchanged. For engineering work it clarifies the goal, known constraints and expected outcome, keeping missing facts as questions. The same model call can return a five-part self-check covering intent, context, constraints, wording and actionability. **优化记录** shows these judgments, changes and missing details when available. They are model estimates, independent of any company assessment. Only the edited prompt goes into the task input. Missing self-check fields do not trigger another call.
+
 Only an enabled client with evidence of a new submission can start an automatic rewrite. Reopen existing clients after an upgrade to load updated hooks and extensions.
 
-- Codex matches the root turn, thread and text to a recent user event in the last 1 MiB of the local session transcript. Composer and CLI exec turns qualify. Temporary sessions without a readable transcript can pass through unchanged.
+- Codex checks the most recently modified local transcript segment for the thread, including resumed desktop sessions. It matches the root turn, thread and text to a recent user event in the last 1 MiB. Composer and CLI exec turns qualify. Temporary sessions without a readable transcript can pass through unchanged.
 - Claude Code uses a UserPromptSubmit hook. It sends the local gateway the session ID, prompt ID and a SHA-256 text fingerprint. The gateway accepts these signals for up to two minutes. The hook makes no model call.
 - Pi requires interactive input. RPC, extension and unknown sources pass through.
 
@@ -76,7 +78,9 @@ If the gateway receives HTTP 400 or 422 explicitly rejecting the extra field, it
 
 For an independent model, select **独立改写模型**, enter an approved endpoint, model and key, then choose **测试模型**. The test reports its strategy and model request duration. Save to apply the same editor to all connected clients. The editor receives the original prompt and bounded recent text, which may contain confidential data. It uses separate credentials. Only the task request carries the original client's tools and attachments.
 
-The local gateway retries a temporary model error (HTTP 502, 503 or 504) or an invalid rewrite once within the original time limit. If the model service rejects the rewrite with HTTP 401 or 403, PromptX reports the upstream status without retrying. Use an authorized rewrite model or turn off automatic optimization to send directly through your client.
+All three clients can retry an invalid rewrite once within the original time limit. If a historical reference is unsupported, the editor is asked to retain the original reference and avoid adding claims from history. The second result must pass the same checks. Pi records only the final outcome. Run `/reload` in an existing Pi session after updating the extension.
+
+The local gateway also retries a temporary model error (HTTP 502, 503 or 504) within the same retry budget. If the model service rejects the rewrite with HTTP 401 or 403, PromptX reports the upstream status without retrying. Use an authorized rewrite model or turn off automatic optimization to send directly through your client.
 
 The rewrite call receives the original prompt and may be visible as a separate request in the company gateway's logs and scoring data. It uses the configured model and may incur an additional model charge and delay. PromptX does not hide that request. The task model receives the replaced prompt. Local audit records both versions so the change can be reviewed.
 

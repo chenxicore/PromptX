@@ -97,7 +97,7 @@ export function createGateway(state, dependencies = {}) {
   });
   async function handleRequest(request, response) {
     const url = new URL(request.url, "http://127.0.0.1");
-    if (url.pathname === "/healthz" && request.method === "GET") return send(response, 200, { ok: true, version: "0.5.21", instance: state.instance, mode: state.enabled === false ? "disabled" : "replace_input", enabled: state.enabled !== false, strict: state.enabled !== false, counters });
+    if (url.pathname === "/healthz" && request.method === "GET") return send(response, 200, { ok: true, version: "0.5.23", instance: state.instance, mode: state.enabled === false ? "disabled" : "replace_input", enabled: state.enabled !== false, strict: state.enabled !== false, counters });
     const controlBase = `/${state.token}`;
     const isUi = url.pathname === `${controlBase}/ui` || url.pathname === `${controlBase}/ui/`;
     const isControl = url.pathname.startsWith(`${controlBase}/control/`);

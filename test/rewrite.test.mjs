@@ -19,6 +19,22 @@ function fixture(t) {
   return root;
 }
 
+test("editor review is optional and cannot invent an improvement or override failed validation", () => {
+  const checks = { 意图清晰: "已清楚", 上下文: "已改善", 约束精确: "不适用", 语义准确: "已清楚", 可操作: "待补充" };
+  const review = { ...valid, level: "深入", checks };
+  const r = acceptRewrite(input, review);
+  assert.deepEqual(r.checks, checks);
+  assert.equal(r.level, "深入");
+  assert.equal(r.optimized_prompt, valid.optimized_prompt);
+  const unchanged = acceptRewrite(input, { ...review, optimized_prompt: input.user_prompt });
+  assert.equal(unchanged.checks.上下文, undefined);
+  assert.deepEqual(unchanged.changes, []);
+  const optional = acceptRewrite(input, { ...valid, level: "100", checks: { 上下文: 95 } });
+  assert.deepEqual(optional.checks, {});
+  assert.equal(optional.fallback, false);
+  assert.equal(acceptRewrite({ ...input, user_prompt: "30 秒" }, review).fallback, true);
+});
+
 test("rewrites references using quoted conversation evidence without retaining vague original", () => {
   const result = acceptRewrite(input, JSON.stringify(valid));
   assert.equal(result.fallback, false);

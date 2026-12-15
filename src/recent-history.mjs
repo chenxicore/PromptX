@@ -41,6 +41,16 @@ function* reverseLines(fd, length) {
   yield Buffer.concat(fragments.reverse()).toString("utf8").replace(/^\uFEFF/, "");
 }
 
+function reviewSummary(result) {
+  if (!result?.level && !Object.keys(result?.checks || {}).length) return {};
+  const brief = (value, max) => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+  const lines = list => Array.isArray(list) ? list.slice(0, 3).map(x => brief(x, 180)).filter(Boolean).join("\n") : "";
+  // Flat strings keep older desktop builds able to read the rolling file.
+  return { task: brief(result.task_type, 24), level: brief(result.level, 4),
+    improvements: lines(result.changes), missing: lines(result.clarifying_questions),
+    ...Object.fromEntries(Object.entries(result.checks || {}).map(([key, value]) => ["check_" + key, brief(value, 8)])) };
+}
+
 export function recentSubmissions(auditPath) {
   if (!fs.existsSync(auditPath)) return [];
   const fd = fs.openSync(auditPath, "r");
@@ -52,7 +62,7 @@ export function recentSubmissions(auditPath) {
       try { event = JSON.parse(line); } catch { continue; }
       if (!isSubmission(event)) continue;
       const { timestamp, client, delivery, original_prompt, optimized_prompt } = event;
-      items.push({ timestamp, client, delivery, original_prompt, optimized_prompt });
+      items.push({ timestamp, client, delivery, original_prompt, optimized_prompt, ...reviewSummary(event.result) });
       if (items.length === LIMIT) break;
     }
   } finally { fs.closeSync(fd); }

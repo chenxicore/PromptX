@@ -10,7 +10,8 @@ import { writeAudit } from "../src/audit.mjs";
 import { handleSubmission } from "../src/hook-service.mjs";
 import { installAutomatic, autoStatus, uninstallAutomatic, upgradePiExtension } from "../src/auto-install.mjs";
 import { piRewriteReasoning } from "../src/rewrite-reasoning.mjs";
-import { prepareRewrite, acceptRewrite } from "../src/rewrite-policy.mjs";
+import { prepareRewrite, acceptRewrite, originalFallback, REWRITE_INSTRUCTIONS } from "../src/rewrite-policy.mjs";
+import { correctionInstructions, describeGatewayBlock, rewriteGatewayInput } from "../src/gateway-rewrite.mjs";
 import { rewriteWithClient } from "../src/rewrite-service.mjs";
 import { installGateway, uninstallGateway, startGateway, stopGateway, resumeGateway, restoreAfterGatewayExit, watchGateway, gatewayHealth, readGatewayState, gatewayStatePath } from "../src/gateway-install.mjs";
 import { runGateway } from "../src/gateway-server.mjs";
@@ -48,6 +49,12 @@ function print(value) {
   else process.stdout.write(JSON.stringify(value, null, 2) + "\n");
 }
 
+function finishPiRewrite(config, input, result) {
+  writeAudit(config, { type: "automatic_submission", client: "pi", delivery: result.fallback ? "blocked" : "replace_input",
+    original_prompt: input.user_prompt, optimized_prompt: result.optimized_prompt, result });
+  return print(result.fallback ? { ...result, message: describeGatewayBlock(result.fallback_reason) } : result);
+}
+
 async function main() {
   if (command === "submission-event") {
     try {
@@ -63,8 +70,8 @@ async function main() {
     return print({});
   }
   if (command === "upgrade-clients") return print({ pi: upgradePiExtension(), claude: installClaudeEvent() });
-  if (command === "--version" || command === "version") return console.log("0.5.21");
-  if (command === "help") return console.log(`PromptX 0.5.21\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
+  if (command === "--version" || command === "version") return console.log("0.5.23");
+  if (command === "help") return console.log(`PromptX 0.5.23\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
   if (command === "init" || command === "auto-install") {
     const gateway = await installGateway();
     const automatic = installAutomatic();
@@ -124,20 +131,15 @@ async function main() {
     const input = await inputValue();
     const state = readGatewayState();
     if (state.optimizer?.mode !== "custom") throw new Error("custom_optimizer_not_configured");
-    const prepared = prepareRewrite(input);
     const descriptor = optimizerDescriptor(state, undefined);
     let result;
     try {
-      const generated = await callClientModel(descriptor, prepared, { timeoutMs: state.rewriteTimeoutMs || 40000 });
-      result = acceptRewrite({ ...input, messages: prepared.messages }, generated.text, {
-        model: generated.model, model_source: generated.source, usage: generated.usage, timing: generated.timing,
-        context: { source: "pi_session", message_count: prepared.messages.length }
-      });
+      result = await rewriteGatewayInput(input, descriptor, { callModel: callClientModel, timeoutMs: state.rewriteTimeoutMs || 40000 });
+      result.context = { source: "pi_session", message_count: result.context?.message_count ?? 0 };
     } catch (error) {
-      result = acceptRewrite(input, null, { model: descriptor.model, model_source: descriptor.source, fallback_reason: error.code || "client_model_request_failed" });
+      result = originalFallback(input, error.code || "client_model_request_failed", { model: descriptor.model, model_source: descriptor.source });
     }
-    writeAudit(config, { type: "automatic_submission", client: "pi", original_prompt: input.user_prompt, optimized_prompt: result.optimized_prompt, delivery: result.fallback ? "blocked" : "replace_input", result });
-    return print(result);
+    return finishPiRewrite(config, input, result);
   }
   if (command === "gateway-start") return print(await resumeGateway());
   if (command === "gateway-stop") return print(await stopGateway());
@@ -161,9 +163,16 @@ async function main() {
   }
   if (command === "accept") {
     const input = await inputValue();
-    const result = acceptRewrite(input, input.raw_rewrite, { model: input.model, model_source: "pi_runtime" });
-    writeAudit(config, { type: "automatic_submission", client: "pi", delivery: result.fallback ? "blocked" : "replace_input", original_prompt: input.user_prompt, optimized_prompt: result.optimized_prompt, result });
-    return print(result);
+    const meta = { model: input.model, model_source: "pi_runtime", attempts: input.attempts || 1,
+      context: { source: "pi_session", message_count: input.messages?.length || 0 } };
+    if (["client_model_timeout", "client_model_request_failed"].includes(input.rewrite_failure)) {
+      return finishPiRewrite(config, input, originalFallback(input, input.rewrite_failure, meta));
+    }
+    const result = acceptRewrite(input, input.raw_rewrite, meta);
+    if (result.fallback && input.retry_allowed === true && meta.attempts === 1) {
+      return print({ retrySystem: correctionInstructions(REWRITE_INSTRUCTIONS, result.validation.flags) });
+    }
+    return finishPiRewrite(config, input, result);
   }
   if (command === "serve") return startServer(config, Number(flag("--port", process.env.PORT || 8787)), flag("--host", "127.0.0.1"));
   if (command === "mcp") return startMcp(config);
