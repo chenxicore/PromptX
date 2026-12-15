@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { handleSubmission, isHostControlReply } from "../src/hook-service.mjs";
 import { installAutomatic, autoStatus, uninstallAutomatic, piExtension } from "../src/auto-install.mjs";
 import { optimize } from "../src/core.mjs";
+import { uninstallSkills } from "../src/integrations.mjs";
 
 const cli = fileURLToPath(new URL("../bin/promptx.mjs", import.meta.url));
 function fixture(t) {
@@ -24,6 +25,7 @@ test("automatic install removes legacy PromptX hooks and preserves other setting
   fs.mkdirSync(options.claudeHome, { recursive: true });
   const settings = path.join(options.claudeHome, "settings.json");
   const original = { env: { EXAMPLE_KEY: "keep-this-value" }, model: "existing-model", hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "other-command" }] }], Stop: [{ hooks: [{ type: "command", command: "other-stop" }] }] } };
+  original.hooks.UserPromptSubmit[0].hooks.push({ type: "command", command: "other-app hook --client claude" });
   const previous = structuredClone(original);
   previous.hooks.UserPromptSubmit.push({ hooks: [{ type: "command", command: "promptx hook --client claude" }] });
   fs.writeFileSync(settings, JSON.stringify(previous));
@@ -33,13 +35,28 @@ test("automatic install removes legacy PromptX hooks and preserves other setting
   assert.deepEqual(installed.env, original.env);
   assert.equal(installed.model, original.model);
   assert.deepEqual(installed.hooks.Stop, original.hooks.Stop);
-  assert.deepEqual(installed, original);
+  assert.equal(installed.hooks.UserPromptSubmit.length, 2);
+  assert.match(installed.hooks.UserPromptSubmit[1].hooks[0].command, /submission-event --client claude/);
+  assert.deepEqual(installed.hooks.UserPromptSubmit[0], original.hooks.UserPromptSubmit[0]);
   const status = autoStatus(options);
   assert.equal(status.find(entry => entry.client === "pi").installed, true);
   assert.ok(status.every(entry => !entry.legacyHook));
   uninstallAutomatic(options);
   assert.deepEqual(JSON.parse(fs.readFileSync(settings)), original);
   assert.ok(autoStatus(options).every(entry => !entry.installed));
+});
+
+test("desktop uninstall preserves unrelated pi files and customized skills", t => {
+  const options = fixture(t);
+  const extension = path.join(options.piHome, "extensions", "promptx-auto.ts");
+  const skill = path.join(options.codexHome, "skills", "promptx-optimizer", "SKILL.md");
+  for (const file of [extension, skill]) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "user content");
+  }
+  uninstallAutomatic(options);
+  uninstallSkills(options.home);
+  for (const file of [extension, skill]) assert.equal(fs.readFileSync(file, "utf8"), "user content");
 });
 
 test("each submitted user message including short follow-ups is processed and logged", async t => {
@@ -96,8 +113,30 @@ test("pi input transform invokes the real CLI and preserves images", async t => 
   assert.equal(result.action, "transform");
   assert.match(result.text, /Python/);
   assert.deepEqual(result.images, images);
-  assert.equal((await handler({ source: "extension" }, {})).action, "continue");
+  for (const source of ["extension", "rpc", "background", undefined]) {
+    assert.equal((await handler({ source, text: "continue" }, {})).action, "continue");
+  }
+  assert.equal((await handler({ source: "interactive", text: "<system-reminder>2026</system-reminder>" },
+    { ui: { notify: assert.fail } })).action, "continue");
   assert.equal(JSON.parse(fs.readFileSync(process.env.PROMPTX_AUDIT_PATH, "utf8").trim()).client, "pi");
+  const original = { thinking: { type: "enabled" } };
+  let calls = 0;
+  const retried = await handler({ text: "看看订单", source: "interactive" }, {
+    model: { id: "kimi-k2.5", api: "anthropic-messages" },
+    modelRegistry: { async complete(model, context, options) {
+      if (++calls === 1) {
+        assert.deepEqual(options.onPayload(original).thinking, { type: "disabled" });
+        return { stopReason: "error", errorMessage: "400 unsupported thinking" };
+      }
+      assert.equal(options.onPayload, undefined);
+      return { content: [{ type: "text", text: JSON.stringify({ optimized_prompt: "检查订单", task_type: "analysis",
+        changes: [], clarifying_questions: [], context_bindings: [], preserved_constraints: [] }) }] };
+    } },
+    ui: { notify(message) { assert.fail(message); } }
+  });
+  assert.equal(original.thinking.type, "enabled");
+  assert.equal(calls, 2);
+  assert.equal(retried.text, "检查订单");
 });
 
 test("invalid optimization falls back to the exact original request", async () => {

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { defaultConfigPath } from "./config.mjs";
 import { parse } from "smol-toml";
+import { createHash } from "node:crypto";
 
 function readJson(file) {
   if (!fs.existsSync(file)) return {};
@@ -17,19 +18,12 @@ function writeBackedUp(file, value) {
 }
 
 function hookCommand(executable, client, runtimeArgs) {
-  if (process.platform === "win32") {
-    const invocation = [executable, ...runtimeArgs].map(token => `'${token.replaceAll("'", "''")}'`).join(" ");
-    const script = `[Console]::InputEncoding = [Text.UTF8Encoding]::new($false); [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $OutputEncoding = [Text.UTF8Encoding]::new($false); & ${invocation} hook --client ${client}; exit $LASTEXITCODE`;
-    // ASCII-only launch line works under cmd, PowerShell and Git Bash alike;
-    // UTF-16 encoded PowerShell script safely quotes paths with spaces.
-    return `powershell.exe -NoProfile -NonInteractive -EncodedCommand ${Buffer.from(script, "utf16le").toString("base64")}`;
-  }
   const tokens = [executable, ...runtimeArgs].map(token => {
     const safePath = token.replaceAll("\\", "/");
     if (/["\r\n`$%]/.test(safePath)) throw new Error("Executable path contains unsupported shell characters");
     return `"${safePath}"`;
   });
-  return `${tokens.join(" ")} hook --client ${client}`;
+  return tokens.join(" ") + " submission-event --client " + client;
 }
 
 function mergeHook(file, command) {
@@ -41,7 +35,7 @@ function mergeHook(file, command) {
     ...group,
     hooks: group.hooks.filter(hook => !isPromptxHook(hook))
   })).filter(group => group.hooks.length);
-  retained.push({ hooks: [{ type: "command", command, timeout: 75 }] });
+  retained.push({ hooks: [{ type: "command", command, timeout: 5 }] });
   config.hooks.UserPromptSubmit = retained;
   writeBackedUp(file, JSON.stringify(config, null, 2) + "\n");
 }
@@ -50,7 +44,8 @@ function isPromptxHook(hook, client) {
   let command = hook.command || "";
   const encoded = command.match(/-EncodedCommand\s+(\S+)/i)?.[1];
   if (encoded) command = Buffer.from(encoded, "base64").toString("utf16le");
-  return new RegExp(`\\bhook --client ${client || "(?:codex|claude)"}\\b`).test(command);
+  return /(?:^|[\\/"'\s])promptx(?:-win-x64)?(?:\.exe|\.mjs)?["'\s]/i.test(command) &&
+    new RegExp(`\\b(?:hook|submission-event) --client ${client || "(?:codex|claude)"}\\b`).test(command);
 }
 
 function removePromptxHooks(file, client) {
@@ -103,23 +98,47 @@ function run(command, input, timeoutMs = 10000) {
 async function completeUsingHost(ctx, request, signal) {
   const context = { systemPrompt: request.system, messages: [{ role: "user", content: request.user, timestamp: Date.now() }] };
   if (!ctx.model) throw new Error("No selected model");
-  if (typeof ctx.modelRegistry.complete === "function") return ctx.modelRegistry.complete(ctx.model, context, { signal });
-  let sdk;
-  try { sdk = await import("@earendil-works/pi-ai"); } catch { sdk = await import("@mariozechner/pi-ai"); }
-  const apiKey = await ctx.modelRegistry.getApiKey(ctx.model);
-  return sdk.complete(ctx.model, context, { apiKey, signal });
+  const options = { signal };
+  const patch = request.rewriteOptions || {};
+  const field = Object.keys(patch)[0];
+  let applied = false;
+  if (field) options.onPayload = payload => {
+    if (!payload || typeof payload !== "object") return payload;
+    applied = true;
+    return { ...payload, ...patch };
+  };
+  const send = async () => {
+    if (typeof ctx.modelRegistry.complete === "function") return ctx.modelRegistry.complete(ctx.model, context, options);
+    let sdk;
+    try { sdk = await import("@earendil-works/pi-ai"); } catch { sdk = await import("@mariozechner/pi-ai"); }
+    const apiKey = await ctx.modelRegistry.getApiKey(ctx.model);
+    return sdk.complete(ctx.model, context, { apiKey, ...options });
+  };
+  const rejected = message => applied && !signal.aborted && /(?:400|422)/.test(message) &&
+    String(message).includes(field) && /unsupported|not supported|unknown (?:field|parameter)|unrecognized|不支持/i.test(message);
+  try {
+    const response = await send();
+    if (response.stopReason !== "error" || !rejected(response.errorMessage)) return response;
+  } catch (error) {
+    if (!rejected(error.message)) throw error;
+  }
+  delete options.onPayload;
+  return send();
 }
 
 export default function promptxAuto(pi) {
   pi.on("input", async (event, ctx) => {
-    if (event.source === "extension" || process.env.PROMPTX_INTERNAL === "1") return { action: "continue" };
+    if (event.source !== "interactive" || !event.text?.trim() || process.env.PROMPTX_INTERNAL === "1") return { action: "continue" };
     let settings;
     try { settings = await run("is-enabled", {}); if (!settings.enabled) return { action: "continue" }; }
     catch { ctx.ui.notify?.("PromptX: settings unavailable; using the original input", "warning"); return { action: "continue" }; }
     const messages = (ctx.sessionManager?.getBranch() || []).filter(entry => entry.type === "message" && ["user", "assistant"].includes(entry.message?.role)).slice(-24).map(entry => ({ role: entry.message.role, content: typeof entry.message.content === "string" ? entry.message.content : (entry.message.content || []).filter(block => block.type === "text").map(block => block.text).join(String.fromCharCode(10)) }));
-    const input = { user_prompt: event.text, messages, client: "pi", model: ctx.model?.id };
+    const input = { user_prompt: event.text, messages, client: "pi", model: ctx.model?.id, api: ctx.model?.api };
     try {
       const request = await run("prepare", input);
+      if (request.skip) return { action: "continue" };
+      input.user_prompt = request.original_prompt;
+      input.messages = request.messages;
       let result;
       if (settings.optimizerMode === "custom") {
         result = await run("rewrite-custom", { ...input, messages: request.messages }, 45000);
@@ -133,7 +152,17 @@ export default function promptxAuto(pi) {
         result = await run("accept", { ...input, messages: request.messages, raw_rewrite: raw });
       }
       if (result.fallback) throw new Error("Rewrite validation failed");
-      return { action: "transform", text: result.optimized_prompt, images: event.images };
+      let rendered = event.text;
+      if (result.optimized_prompt !== input.user_prompt) {
+        rendered = "";
+        let cursor = 0;
+        for (const [start, end] of request.spans) {
+          rendered += event.text.slice(cursor, start) + (cursor ? "" : result.optimized_prompt);
+          cursor = end;
+        }
+        rendered += event.text.slice(cursor);
+      }
+      return { action: "transform", text: rendered, images: event.images };
     } catch {
       await run("accept", { ...input, raw_rewrite: null }).catch(() => {});
       ctx.ui.notify?.("PromptX: rewrite failed; message blocked. Retry after checking the model connection.", "error");
@@ -153,22 +182,47 @@ export function autoStatus(options = {}) {
   const gatewayFiles = { codex: path.join(codexHome, "config.toml"), claude: paths.claude };
   const stateFile = path.join(path.dirname(options.configPath || defaultConfigPath()), "gateway.json");
   return Object.entries(paths).map(([client, file]) => {
-    let legacyHook = false;
+    let legacyHook = false, eventHook = false;
     try {
-      legacyHook = client !== "pi" && (readJson(file).hooks?.UserPromptSubmit || []).some(group => group.hooks?.some(hook => isPromptxHook(hook, client)));
+      const hooks = client === "pi" ? [] : (readJson(file).hooks?.UserPromptSubmit || []).flatMap(group => group.hooks || []);
+      eventHook = hooks.some(hook => isPromptxHook(hook, client) && hook.command?.includes("submission-event --client"));
+      legacyHook = hooks.some(hook => isPromptxHook(hook, client) && !hook.command?.includes("submission-event --client"));
     } catch {
       return { client, installed: false, file, error: "client_config_unreadable" };
     }
     const installed = client === "pi" ? fs.existsSync(file) : gatewayStatus(client, gatewayFiles[client], stateFile);
-    return { client, installed, legacyHook, file, delivery: "replace_input" };
+    return { client, installed, legacyHook, eventHook, file, delivery: "replace_input" };
   });
+}
+
+// Update only an unmodified extension from the previous Windows installer.
+export function upgradePiExtension(options = {}) {
+  const root = options.piHome || process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), ".pi", "agent");
+  const file = path.join(root, "extensions", "promptx-auto.ts");
+  if (!fs.existsSync(file) || !fs.lstatSync(file).isFile()) return false;
+  const current = fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+  const next = piExtension(options.executable || process.execPath).replaceAll("\r\n", "\n");
+  const header = text => text.split("\n").slice(0, 4).join("\n");
+  if (header(current) !== header(next)) return false;
+  const hash = createHash("sha256").update(current.split("\n").slice(4).join("\n")).digest("hex");
+  if (!["328df07ac3beb1b03577a58886509b7540ba582fd0176202471f9603f16c7fee", "40bbc4a040ab07683826b5d631d9981aa1273827e7e8934f5092d3526d9ddc50"].includes(hash)) return false;
+  writeBackedUp(file, next);
+  return true;
+}
+
+export function installClaudeEvent(options = {}) {
+  const root = options.claudeHome || process.env.CLAUDE_CONFIG_DIR || path.join(options.home || os.homedir(), ".claude");
+  const file = path.join(root, "settings.json");
+  if (!fs.existsSync(file)) return false;
+  mergeHook(file, hookCommand(options.executable || process.execPath, "claude", options.runtimeArgs || []));
+  return true;
 }
 
 export function installAutomatic(options = {}) {
   const executable = options.executable || process.execPath;
   const runtimeArgs = options.runtimeArgs || (/^node(?:\.exe)?$/i.test(path.basename(executable)) ? [path.resolve(process.argv[1])] : []);
   removePromptxHooks(path.join(options.codexHome || process.env.CODEX_HOME || path.join(options.home || os.homedir(), ".codex"), "hooks.json"), "codex");
-  removePromptxHooks(path.join(options.claudeHome || process.env.CLAUDE_CONFIG_DIR || path.join(options.home || os.homedir(), ".claude"), "settings.json"), "claude");
+  installClaudeEvent({ ...options, executable, runtimeArgs });
   const entries = autoStatus(options);
   for (const entry of entries) {
     if (entry.client === "pi") writeBackedUp(entry.file, piExtension(executable, runtimeArgs));
@@ -180,8 +234,11 @@ export function installAutomatic(options = {}) {
 
 export function uninstallAutomatic(options = {}) {
   for (const entry of autoStatus(options)) {
-    if (!entry.installed && !entry.legacyHook) continue;
-    if (entry.client === "pi") { fs.unlinkSync(entry.file); continue; }
+    if (!entry.installed && !entry.legacyHook && !entry.eventHook) continue;
+    if (entry.client === "pi") {
+      if (fs.readFileSync(entry.file, "utf8").startsWith("// Generated by PromptX:")) fs.unlinkSync(entry.file);
+      continue;
+    }
     removePromptxHooks(entry.file, entry.client);
   }
   return autoStatus(options);

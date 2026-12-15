@@ -5,10 +5,11 @@ import { getConfig } from "../src/config.mjs";
 import { normalizeInput, optimize, validateOptimization } from "../src/core.mjs";
 import { startServer } from "../src/server.mjs";
 import { startMcp } from "../src/mcp.mjs";
-import { installIntegrations } from "../src/integrations.mjs";
+import { installIntegrations, uninstallSkills } from "../src/integrations.mjs";
 import { writeAudit } from "../src/audit.mjs";
 import { handleSubmission } from "../src/hook-service.mjs";
-import { installAutomatic, autoStatus, uninstallAutomatic } from "../src/auto-install.mjs";
+import { installAutomatic, autoStatus, uninstallAutomatic, upgradePiExtension } from "../src/auto-install.mjs";
+import { piRewriteReasoning } from "../src/rewrite-reasoning.mjs";
 import { prepareRewrite, acceptRewrite } from "../src/rewrite-policy.mjs";
 import { rewriteWithClient } from "../src/rewrite-service.mjs";
 import { installGateway, uninstallGateway, startGateway, stopGateway, resumeGateway, restoreAfterGatewayExit, watchGateway, gatewayHealth, readGatewayState, gatewayStatePath } from "../src/gateway-install.mjs";
@@ -16,6 +17,10 @@ import { runGateway } from "../src/gateway-server.mjs";
 import { spawn } from "node:child_process";
 import { callClientModel } from "../src/client-model.mjs";
 import { optimizerDescriptor } from "../src/model-settings.mjs";
+import { clientEnabled } from "../src/client-switches.mjs";
+import { claudeEvent } from "../src/submission-events.mjs";
+import { installClaudeEvent } from "../src/auto-install.mjs";
+import { cleanedPrompt, editableText } from "../src/request-replacement.mjs";
 
 const args = process.argv.slice(2);
 const command = args[0] || "help";
@@ -44,8 +49,22 @@ function print(value) {
 }
 
 async function main() {
-  if (command === "--version" || command === "version") return console.log("0.5.5");
-  if (command === "help") return console.log(`PromptX 0.5.5\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
+  if (command === "submission-event") {
+    try {
+      const input = await inputValue();
+      const state = readGatewayState();
+      const event = claudeEvent(input);
+      if (event && clientEnabled(state, "claude")) {
+        await fetch("http://127.0.0.1:" + state.port + "/" + state.token + "/control/submission", {
+          method: "POST", body: JSON.stringify(event), redirect: "error", signal: AbortSignal.timeout(1200)
+        });
+      }
+    } catch { /* Unavailable signal: never interrupt the client. */ }
+    return print({});
+  }
+  if (command === "upgrade-clients") return print({ pi: upgradePiExtension(), claude: installClaudeEvent() });
+  if (command === "--version" || command === "version") return console.log("0.5.21");
+  if (command === "help") return console.log(`PromptX 0.5.21\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
   if (command === "init" || command === "auto-install") {
     const gateway = await installGateway();
     const automatic = installAutomatic();
@@ -60,7 +79,9 @@ async function main() {
   }
   if (command === "auto-uninstall") {
     const gateway = await uninstallGateway();
-    return print({ gateway, clients: uninstallAutomatic() });
+    const clients = uninstallAutomatic();
+    if (args.includes("--desktop")) uninstallSkills();
+    return print({ gateway, clients });
   }
   if (command === "gateway") {
     const stateFile = flag("--state", gatewayStatePath());
@@ -73,6 +94,7 @@ async function main() {
   }
   if (command === "gateway-watch") return watchGateway(flag("--state"), flag("--instance"), Number(flag("--pid")));
   if (command === "gateway-open-settings") return print(await startGateway());
+  if (command === "upgrade-pi") return print({ updated: upgradePiExtension() });
   if (command === "ui") {
     const candidates = [
       path.join(path.dirname(process.execPath), "PromptX-Settings.exe"),
@@ -92,7 +114,7 @@ async function main() {
     let optimizerMode = "client";
     try {
       const state = readGatewayState();
-      enabled = state.enabled === true && !state.stopped && ["client", "custom"].includes(state.optimizer?.mode);
+      enabled = state.enabled === true && clientEnabled(state, "pi") && ["client", "custom"].includes(state.optimizer?.mode);
       optimizerMode = state.optimizer?.mode || "client";
     } catch { /* pi passes input through when settings are unavailable. */ }
     return print({ enabled, optimizerMode });
@@ -108,7 +130,7 @@ async function main() {
     try {
       const generated = await callClientModel(descriptor, prepared, { timeoutMs: state.rewriteTimeoutMs || 40000 });
       result = acceptRewrite({ ...input, messages: prepared.messages }, generated.text, {
-        model: generated.model, model_source: generated.source, usage: generated.usage,
+        model: generated.model, model_source: generated.source, usage: generated.usage, timing: generated.timing,
         context: { source: "pi_session", message_count: prepared.messages.length }
       });
     } catch (error) {
@@ -125,7 +147,18 @@ async function main() {
   }
   const config = getConfig({ mode: flag("--mode") || undefined });
   if (command === "hook") return print(await handleSubmission(await inputValue(), config, flag("--client", "unknown")));
-  if (command === "prepare") return print(prepareRewrite(await inputValue()));
+  if (command === "prepare") {
+    const input = await inputValue();
+    if (input.client === "pi") {
+      const raw = input.user_prompt;
+      input.user_prompt = cleanedPrompt(raw, "pi");
+      if (!input.user_prompt) return print({ skip: true });
+      input.messages = (input.messages || []).map(m => ({ ...m, content: cleanedPrompt(m.content, "pi") }));
+      return print({ ...prepareRewrite(input), spans: editableText(raw, "pi").spans, rewriteOptions: piRewriteReasoning(input) });
+    }
+    const prepared = prepareRewrite(input);
+    return print(prepared);
+  }
   if (command === "accept") {
     const input = await inputValue();
     const result = acceptRewrite(input, input.raw_rewrite, { model: input.model, model_source: "pi_runtime" });

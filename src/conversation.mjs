@@ -27,8 +27,12 @@ export function compactConversation(messages, options = {}) {
   return result.reverse();
 }
 
-function findCodexTranscript(sessionId, codexHome) {
+const transcriptPaths = new Map();
+export function findCodexTranscript(sessionId, codexHome) {
   if (!/^[a-f0-9-]{32,36}$/i.test(sessionId || "")) return undefined;
+  const key = path.resolve(codexHome, "sessions", sessionId);
+  const cached = transcriptPaths.get(key);
+  if (cached && fs.existsSync(cached)) return cached;
   const pending = [path.join(codexHome, "sessions")];
   let inspected = 0;
   while (pending.length && inspected++ < 3000) {
@@ -37,7 +41,12 @@ function findCodexTranscript(sessionId, codexHome) {
     try { entries = fs.readdirSync(directory, { withFileTypes: true }); } catch { continue; }
     for (const entry of entries) {
       if (entry.isDirectory()) pending.push(path.join(directory, entry.name));
-      else if (entry.isFile() && entry.name.endsWith(`${sessionId}.jsonl`)) return path.join(directory, entry.name);
+      else if (entry.isFile() && entry.name.endsWith(`${sessionId}.jsonl`)) {
+        const file = path.join(directory, entry.name);
+        transcriptPaths.set(key, file);
+        if (transcriptPaths.size > 128) transcriptPaths.delete(transcriptPaths.keys().next().value);
+        return file;
+      }
     }
   }
 }

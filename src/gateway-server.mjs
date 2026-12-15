@@ -7,13 +7,15 @@ import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { callClientModel } from "./client-model.mjs";
 import { prepareRewrite, acceptRewrite } from "./rewrite-policy.mjs";
+import { describeGatewayBlock, rewriteGatewayInput } from "./gateway-rewrite.mjs";
 import { digest, ReplacementStore, replaceModelRequest } from "./request-replacement.mjs";
 import { writeAudit } from "./audit.mjs";
 import { refreshHistory } from "./recent-history.mjs";
 import { CONTROL_PANEL_HTML } from "./control-panel.mjs";
 import { optimizerDescriptor, publicOptimizerSettings, updateOptimizerSettings } from "./model-settings.mjs";
 import { applyGatewayEnabled, retryClientRestore, saveGatewayState } from "./gateway-install.mjs";
-import { autoStatus } from "./auto-install.mjs";
+import { clientEnabled, clientPreferences, piDetected } from "./client-switches.mjs";
+import { SubmissionEvents, submissionContext } from "./submission-events.mjs";
 
 const HOP_HEADERS = new Set(["host", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"]);
 function cleanHeaders(headers, changed = false) {
@@ -63,6 +65,7 @@ function submittedOptimizer(state, input) {
 }
 
 export function createGateway(state, dependencies = {}) {
+  const events = new SubmissionEvents();
   const config = { auditPath: state.auditPath };
   const cacheFile = state.cachePath;
   const store = dependencies.store || new ReplacementStore({
@@ -76,9 +79,15 @@ export function createGateway(state, dependencies = {}) {
   });
   const counters = { forwarded: 0, rewritten: 0, blocked: 0 };
   function statusMessage() {
-    if (state.enabled) return "已开启发送前改写，重开客户端后生效";
-    if (state.pendingRestore?.length) return "优化已关闭，正在重试恢复直连 " + state.pendingRestore.join("、");
-    return "优化已关闭，重开客户端后直连";
+    if (state.pendingRestore?.length) return "已停止改写，正在重试恢复直连 " + state.pendingRestore.join("、");
+    if (state.pendingEnable?.length) return "部分客户端未接入，请检查配置后重新开启 " + state.pendingEnable.join("、");
+    return state.enabled ? "已保存。重开变更的 Codex 或 Claude Code 以加载新地址。" : "总开关已关闭，已保留客户端选择。";
+  }
+  function switches() {
+    const clients = Object.keys(state.routes || {}).filter(name => !state.clients?.[name] || fs.existsSync(state.clients[name].file));
+    if (piDetected(dependencies.piHome)) clients.push("pi");
+    return { enabled: state.enabled !== false, clientEnabled: clientPreferences(state), clients,
+      pendingEnable: state.pendingEnable || [], pendingRestore: state.pendingRestore || [], message: statusMessage() };
   }
   const server = http.createServer((request, response) => {
     handleRequest(request, response).catch(() => {
@@ -88,7 +97,7 @@ export function createGateway(state, dependencies = {}) {
   });
   async function handleRequest(request, response) {
     const url = new URL(request.url, "http://127.0.0.1");
-    if (url.pathname === "/healthz" && request.method === "GET") return send(response, 200, { ok: true, version: "0.5.5", instance: state.instance, mode: state.enabled === false ? "disabled" : "replace_input", enabled: state.enabled !== false, strict: state.enabled !== false, counters });
+    if (url.pathname === "/healthz" && request.method === "GET") return send(response, 200, { ok: true, version: "0.5.21", instance: state.instance, mode: state.enabled === false ? "disabled" : "replace_input", enabled: state.enabled !== false, strict: state.enabled !== false, counters });
     const controlBase = `/${state.token}`;
     const isUi = url.pathname === `${controlBase}/ui` || url.pathname === `${controlBase}/ui/`;
     const isControl = url.pathname.startsWith(`${controlBase}/control/`);
@@ -104,10 +113,12 @@ export function createGateway(state, dependencies = {}) {
       return;
     }
     if (state.stopped) return send(response, 503, { error: "gateway_stopping" });
+    if (isControl && url.pathname === controlBase + "/control/submission" && request.method === "POST") {
+      const event = JSON.parse((await bodyBytes(request)).toString("utf8"));
+      return send(response, 200, { recorded: clientEnabled(state, "claude") && events.record(event) });
+    }
     if (isControl && url.pathname === `${controlBase}/control/settings` && request.method === "GET") {
-      const clients = Object.keys(state.routes || {});
-      if (autoStatus().some(item => item.client === "pi" && item.installed)) clients.push("pi");
-      return send(response, 200, { enabled: state.enabled !== false, optimizer: publicOptimizerSettings(state.optimizer), clients, pendingRestore: state.pendingRestore || [], message: statusMessage() });
+      return send(response, 200, { ...switches(), optimizer: publicOptimizerSettings(state.optimizer) });
     }
     if (isControl && url.pathname === `${controlBase}/control/settings` && request.method === "POST") {
       try {
@@ -115,8 +126,8 @@ export function createGateway(state, dependencies = {}) {
         const optimizer = submittedOptimizer(state, input.optimizer);
         const enabled = typeof input.enabled === "boolean" ? input.enabled : state.enabled !== false;
         if (!dependencies.stateFile) throw new Error("gateway_state_file_unknown");
-        applyGatewayEnabled(state, enabled, { stateFile: dependencies.stateFile, optimizer });
-        return send(response, 200, { ok: true, message: statusMessage(), pendingRestore: state.pendingRestore });
+        applyGatewayEnabled(state, enabled, { stateFile: dependencies.stateFile, optimizer, clientEnabled: input.clientEnabled });
+        return send(response, 200, { ok: true, ...switches() });
       } catch (error) {
         const code = /^[a-z0-9_]+$/.test(error.message || "") ? error.message : "settings_update_failed";
         return send(response, 400, { error: code });
@@ -135,7 +146,11 @@ export function createGateway(state, dependencies = {}) {
         const generated = await callClientModel(descriptor, prepared, { timeoutMs: state.rewriteTimeoutMs || 40000 });
         const result = acceptRewrite({ ...input, messages: prepared.messages }, generated.text, { model: generated.model, model_source: generated.source });
         if (result.fallback) return send(response, 422, { error: result.fallback_reason || "rewrite_validation_failed" });
-        return send(response, 200, { ok: true, model: generated.model, optimized_prompt: result.optimized_prompt });
+        const timing = generated.timing;
+        const strategy = timing.compatibility_retry ? "模型不支持加速参数，已用默认设置重试" :
+          timing.reasoning_field === "default" ? "模型默认设置" : "已请求降低推理开销";
+        return send(response, 200, { ok: true, model: generated.model, optimized_prompt: result.optimized_prompt,
+          strategy, elapsed_ms: timing.body_ms, headers_ms: timing.headers_ms });
       } catch (error) {
         const code = /^[a-z0-9_]+$/.test(error.code || error.message || "") ? (error.code || error.message) : "optimizer_test_failed";
         return send(response, 502, { error: code });
@@ -162,27 +177,29 @@ export function createGateway(state, dependencies = {}) {
     const inference = /\/(?:responses(?:\/compact)?|chat\/completions|messages)$/.test(suffix);
     const compaction = suffix.endsWith("/responses/compact");
     const requestId = randomUUID();
+    const startedAt = Date.now();
     let bytes;
     let replacement;
     try {
       bytes = await bodyBytes(request);
-      if (inference && state.enabled !== false) {
+      if (inference && clientEnabled(state, routeId)) {
         if (request.method !== "POST") return send(response, 405, { error: "post_required" });
-        const body = JSON.parse(decodeBody(bytes, request.headers["content-encoding"]).toString("utf8"));
+        let body;
+        try { body = JSON.parse(decodeBody(bytes, request.headers["content-encoding"]).toString("utf8")); }
+        catch { body = {}; }
         const protocol = compaction || suffix.endsWith("/responses") ? "responses" : suffix.includes("/chat/completions") ? "chat" : "anthropic";
         const headers = cleanHeaders(request.headers, true);
-        const clientDescriptor = { protocol, baseUrl: joinUpstream(route.upstream, "", url.searchParams).toString(), model: body.model, headers, source: "gateway_forwarded_auth" };
+        const clientDescriptor = { protocol, baseUrl: joinUpstream(route.upstream, "", url.searchParams).toString(), model: body?.model, headers, source: "gateway_forwarded_auth" };
+        const context = submissionContext({ client: routeId, body, headers }, events, dependencies.codexHome);
         replacement = await replaceModelRequest(body, {
           store, routeId: digest([state.instance, routeId, route.upstream, headers.authorization, headers["x-api-key"], state.optimizer]),
           client: routeId, cachedOnly: compaction,
-          sessionKey: request.headers.session_id || request.headers["x-session-id"] || body.prompt_cache_key,
+          sessionKey: context.sessionKey, confirm: dependencies.confirm || context.confirm,
           rewrite: dependencies.rewrite || (async input => {
             const descriptor = optimizerDescriptor(state, clientDescriptor);
-            const prepared = prepareRewrite(input);
-            const generated = await callClientModel(descriptor, prepared, { timeoutMs: state.rewriteTimeoutMs || 40000 });
-            return acceptRewrite({ ...input, messages: prepared.messages }, generated.text, {
-              model: generated.model, model_source: generated.source, usage: generated.usage,
-              context: { source: "outgoing_request", message_count: prepared.messages.length }
+            return rewriteGatewayInput(input, descriptor, {
+              callModel: callClientModel,
+              timeoutMs: state.rewriteTimeoutMs || 40000
             });
           })
         });
@@ -198,9 +215,10 @@ export function createGateway(state, dependencies = {}) {
       }
     } catch (error) {
       counters.blocked++;
-      const reason = /^[a-z0-9_]+$/.test(error.code || "") ? error.code : "invalid_model_request";
-      writeAudit(config, { type: "gateway_blocked", client: routeId, request_id: requestId, delivery: "blocked", reason, result: error.result });
-      return send(response, 422, { error: { type: "promptx_rewrite_failed", code: reason, message: "PromptX blocked this task request because prompt replacement could not be validated.", request_id: requestId } });
+      const reason = typeof error.code === "string" && /^[a-z0-9_]+$/.test(error.code) ? error.code : "invalid_model_request";
+      writeAudit(config, { type: "gateway_blocked", client: routeId, request_id: requestId, delivery: "blocked", reason,
+        elapsed_ms: Date.now() - startedAt, result: error.result, diagnostics: error.diagnostics });
+      return send(response, 422, { error: { type: "promptx_rewrite_failed", code: reason, message: describeGatewayBlock(reason), request_id: requestId } });
     }
     const target = joinUpstream(route.upstream, suffix, url.searchParams);
     const headers = cleanHeaders(request.headers, Boolean(replacement?.changed));

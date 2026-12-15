@@ -1,16 +1,26 @@
 # PromptX for Windows
 
-The 0.5.10 installer includes PromptX Desktop 0.5.10 and the 0.5.5 local gateway.
+The local 0.5.21 installer includes PromptX Desktop and gateway 0.5.21.
 
-PromptX rewrites each manually submitted message **before the task model receives it**. Codex and Claude Code send requests through a local replacement gateway. pi replaces its input in the extension input event.
+PromptX rewrites confirmed user submissions **before the task model receives them**. Codex and Claude Code send requests through a local replacement gateway. Pi replaces interactive input in its extension.
 
 ## Windows install
 
-[Download the latest Windows x64 release](https://github.com/chenxicore/PromptX/releases/latest) and run the installer. Select **安装后开启自动优化** to use the existing client models immediately, then click **安装并打开设置**. New installations start with optimization off unless you select the switch. Reopen any running AI clients to load their new settings. To open the settings window later, search for **PromptX 设置** in the Windows Start menu.
+[Download the latest Windows x64 release](https://github.com/chenxicore/PromptX/releases/latest) and run the installer. On first installation, accept `%LOCALAPPDATA%\PromptX` or use **更改…** to choose a local folder. Select **安装后开启自动优化** to use the existing client models immediately, then click **安装并打开设置**. New installations start with optimization off unless you select the switch. Reopen any running AI clients to load their new settings. Open **PromptX** from the Start menu for daily use.
+
+Desktop displays its version above **检查更新**. The Start menu and a matching installer both open Settings. Use **应用管理** to check the current and default program locations, open the installation folder, repair shortcuts or uninstall. For a full reinstall of the same binaries, start the installer with `--repair`. Only first-time installations offer a location chooser.
+
+Upgrades replace the executables on disk while an existing gateway keeps serving open clients. The new gateway binary takes effect on the next service start, normally at the next Windows sign-in. The settings window indicates when that change is pending. Closing the optimization switch restores the saved client endpoints. A running AI client can still use its cached local endpoint until you fully exit and reopen it. Close those clients before uninstalling to avoid interrupting requests.
+
+Setup verifies the new shortcut before retiring older PromptX shortcuts, notifies Windows Shell of changes and removes completed installer downloads from its own update cache. Windows Search may still list manually downloaded installers and previously opened files. PromptX leaves Downloads and system-wide search history alone.
+
+To uninstall, close AI clients and click **应用管理 → 卸载 PromptX** or use **Windows Settings → Apps → Installed apps → PromptX**. Confirm the prompt to restore direct connections, remove the automatic integrations, stop the service and remove the startup entry, shortcuts and executables. If endpoint restoration fails, resolve the client configuration issue and retry. The uninstaller retains user configuration and history in `%APPDATA%\promptx` and `%LOCALAPPDATA%\promptx`. To change the installation location, uninstall and run setup again.
 
 From v0.5.10, click **检查更新** in the settings sidebar. After confirmation the app downloads and verifies the latest Windows installer, updates the existing installation and reopens Settings. The upgrade keeps the existing configuration and history. Older installers that you downloaded are ordinary files and can be removed from the download folder when you no longer need them.
 
-The installer includes both executables and needs no Node.js runtime on the target computer. Run `node build-setup.mjs` after `npm run build:exe` to build it from source on Windows.
+After a local build, run `powershell.exe -NoProfile -STA -File .\test\desktop-upgrade.ps1` to test both setup layouts and a live gateway replacement in a temporary directory.
+
+The installer includes both executables and needs no Node.js runtime on the target computer. After `npm run build:exe` on Windows, use `node build-setup.mjs --local` to reuse the filename `PromptX-Setup.exe` for local testing. Run `.\test\desktop-cleanup.ps1` in PowerShell to test shortcut and cache cleanup in a temporary directory. Run `node build-setup.mjs` without the flag to create a versioned release asset.
 
 ### Optional PowerShell install from the ZIP archive
 
@@ -37,7 +47,8 @@ When using the PowerShell installer to update the gateway executable, turn off o
 Run `PromptX-Settings.exe` or `promptx ui` to open the native Windows settings window. It lets you:
 
 - Open **优化记录** to compare and copy the original prompt and rewrite. The page updates automatically while open. The local history contains the ten most recent successful automatic rewrites across clients, newest first. Failures, manual previews and delivery events are skipped. A rewrite does not guarantee upstream delivery. The rolling file `audit.recent-10.json` sits beside the full audit log in plain text. It is rebuilt from that log at startup and updated after each successful rewrite. Older audit entries remain available in the full log.
-- Turn automatic prompt replacement on or off. Turning it off restores the original Codex/Claude endpoints; pi passes input through. Turning it on routes supported clients through PromptX again.
+- Use **优化设置 → 客户端管理** to choose Codex, Claude Code and Pi separately. Each switch saves immediately. The master switch pauses optimization for all clients and remembers the selection across restarts and upgrades. Existing installations start with all clients selected. Model settings are shared.
+- Disabling a client immediately passes new requests through, including requests to a cached local endpoint. Reopen Codex or Claude Code to load the changed endpoint. Pi checks its switch on each input. An unavailable client is grayed out. If one configuration cannot be updated, the other clients remain available. Fix the affected configuration and toggle it off and back on.
 - Run `promptx gateway-stop` to stop PromptX and restore the original Codex/Claude endpoints, so those clients connect directly while PromptX is stopped. Run `promptx gateway-start` to start PromptX and enable replacement again.
 - Reuse each current client request's model and authentication, or configure a separate rewrite model with an OpenAI Responses, OpenAI Chat Completions, or Anthropic Messages endpoint.
 - Test a separately configured rewrite model with a fixed sample prompt before saving the settings.
@@ -47,12 +58,25 @@ Custom API keys are encrypted with Windows DPAPI for the current Windows account
 
 ## What happens to each message
 
-1. The client sends its normal inference request to the local gateway.
-2. PromptX extracts the latest user text and bounded recent user/assistant text.
-3. PromptX calls the same upstream endpoint with the model and authorization headers from that request to rewrite the prompt.
-4. PromptX validates the rewrite, substitutes it into the original request body, and forwards that body to the task model. Streaming output is passed back through.
+Only an enabled client with evidence of a new submission can start an automatic rewrite. Reopen existing clients after an upgrade to load updated hooks and extensions.
 
-If rewriting or validation fails, PromptX returns an error and blocks that task request. It does not fall back to sending the original text. Host control replies, tool results, and system messages pass through without a rewrite.
+- Codex matches the root turn, thread and text to a recent user event in the last 1 MiB of the local session transcript. Composer and CLI exec turns qualify. Temporary sessions without a readable transcript can pass through unchanged.
+- Claude Code uses a UserPromptSubmit hook. It sends the local gateway the session ID, prompt ID and a SHA-256 text fingerprint. The gateway accepts these signals for up to two minutes. The hook makes no model call.
+- Pi requires interactive input. RPC, extension and unknown sources pass through.
+
+If the client omits the signal, the signal expires or the text cannot be matched, PromptX forwards the request unchanged. Client versions and automated programs that emit the same events as a user can affect detection.
+
+For a confirmed submission, the editor receives the latest text and bounded recent conversation. Embedded system reminders stay in the task request. PromptX validates the result and substitutes it before forwarding. Concurrent duplicates share a single rewrite. A fresh submission of the same text gets a new rewrite.
+
+History, host control replies, compaction summaries and tool continuations cannot start a rewrite on their own. The gateway can reuse a cached replacement for a prior turn. A missing entry leaves the original history in place without a PromptX 422. A failed rewrite or validation of a confirmed submission still blocks that task and may return HTTP 422.
+
+PromptX selects a reasoning setting for the rewrite call from the model ID and wire protocol. Known hybrid Claude, GLM, DeepSeek, Kimi and Qwen models can request disabled thinking on Anthropic Messages. Chat Completions uses the provider-specific switch or low effort. Responses uses low effort on supported GPT and o-series models and none on DeepSeek V4. Unknown combinations use the provider defaults. The task always keeps its own settings. Pi uses the same rules when the host exposes the payload callback.
+
+If the gateway receives HTTP 400 or 422 explicitly rejecting the extra field, it can retry the rewrite without that field within the same deadline. This consumes the single retry. Gateway audit entries include the chosen field, any compatibility retry, response headers timing, first body bytes, completion and validation when available. Timing diagnostics omit prompt text, headers and raw responses.
+
+For an independent model, select **独立改写模型**, enter an approved endpoint, model and key, then choose **测试模型**. The test reports its strategy and model request duration. Save to apply the same editor to all connected clients. The editor receives the original prompt and bounded recent text, which may contain confidential data. It uses separate credentials. Only the task request carries the original client's tools and attachments.
+
+The local gateway retries a temporary model error (HTTP 502, 503 or 504) or an invalid rewrite once within the original time limit. If the model service rejects the rewrite with HTTP 401 or 403, PromptX reports the upstream status without retrying. Use an authorized rewrite model or turn off automatic optimization to send directly through your client.
 
 The rewrite call receives the original prompt and may be visible as a separate request in the company gateway's logs and scoring data. It uses the configured model and may incur an additional model charge and delay. PromptX does not hide that request. The task model receives the replaced prompt. Local audit records both versions so the change can be reviewed.
 

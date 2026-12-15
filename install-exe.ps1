@@ -5,6 +5,13 @@ foreach ($RequiredFile in @($Source, $SettingsSource)) {
   if (-not (Test-Path -LiteralPath $RequiredFile)) { throw "Missing release file: $RequiredFile" }
 }
 $InstallDir = Join-Path $env:LOCALAPPDATA "PromptX"
+$DesktopEntry = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PromptX' -ErrorAction SilentlyContinue
+if ($DesktopEntry) {
+  $InstallDir = $DesktopEntry.InstallLocation
+  if ([Version](Get-Item -LiteralPath $SettingsSource).VersionInfo.FileVersion -lt [Version]$DesktopEntry.DisplayVersion) {
+    throw "The installed version is newer than this package."
+  }
+}
 $Target = Join-Path $InstallDir "promptx.exe"
 $SettingsTarget = Join-Path $InstallDir "PromptX-Settings.exe"
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
@@ -36,4 +43,7 @@ $env:Path = "$InstallDir;$env:Path"
 $Version = & $Target --version
 Write-Host "PromptX gateway $Version installed at $Target"
 $UiVersion = (Get-Item -LiteralPath $SettingsTarget).VersionInfo.FileVersion
+if ($DesktopEntry) {
+  Set-ItemProperty -LiteralPath $DesktopEntry.PSPath -Name DisplayVersion -Value ([Version]$UiVersion).ToString(3)
+}
 Write-Host "PromptX Desktop $UiVersion at $SettingsTarget"

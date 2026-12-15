@@ -15,7 +15,10 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-[assembly: AssemblyVersion("0.5.10.0")]
+[assembly: AssemblyVersion("0.5.21.0")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
+[assembly: AssemblyProduct("PromptX")]
+[assembly: AssemblyTitle("PromptX")]
 
 internal static class PromptXSettings
 {
@@ -29,10 +32,20 @@ internal static class PromptXSettings
     private static DispatcherTimer historyTimer;
     private static Window window;
     private static bool savedEnabled;
+    private static readonly string[] ClientNames = { "codex", "claude", "pi" };
+    private static readonly List<string> detected = new List<string>();
+    private static readonly Dictionary<string,bool> selected = new Dictionary<string,bool>();
+    private static readonly List<string> failed = new List<string>(), restoring = new List<string>();
+    private static bool supportsClients;
     private static bool ready;
     private static bool busy;
     private static bool savedKey;
     private static string instance;
+    private static string liveGatewayVersion;
+    private static readonly string PackagedGatewayVersion = ReadGatewayVersion();
+    private static string ReadGatewayVersion() {
+        using (var reader = new StreamReader(Resource("gateway-version.txt"))) return reader.ReadToEnd().Trim();
+    }
     private sealed class SettingsError : Exception {
         public SettingsError(string message, string field = null) : base(message) { Field = field; }
         public readonly string Field;
@@ -55,11 +68,21 @@ internal static class PromptXSettings
     }
 
     [STAThread]
-    private static void Main() {
+    private static void Main(string[] args) {
         try {
+            if (args.Length == 1 && args[0] == "--uninstall") { PromptXUninstall.Request(null); return; }
+            if (args.Length == 1 && args[0] == "--remove-desktop") { PromptXUninstall.Run(); return; }
             var app = new Application();
             var view = BuildWindow();
             view.Loaded += async (s,e) => await Connect();
+            // The updater starts Settings just before its own executable is released.
+            view.Loaded += async (s,e) => {
+                await Task.Delay(1500);
+                await Task.Run(() => {
+                    DesktopInstall.CleanUpdateCache();
+                    DesktopInstall.CleanRetiredGateways(AppDomain.CurrentDomain.BaseDirectory);
+                });
+            };
             app.Run(view);
         } catch(Exception e) { MessageBox.Show(SafeMessage(e), "PromptX", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
@@ -100,8 +123,10 @@ internal static class PromptXSettings
                 {
                     if (!response.IsSuccessStatusCode) return false;
                     var data = Json.Deserialize<Dictionary<string, object>>(await response.Content.ReadAsStringAsync());
-                    return data.ContainsKey("ok") && Convert.ToBoolean(data["ok"]) &&
-                        data.ContainsKey("instance") && Convert.ToString(data["instance"]) == instance;
+                    if (!data.ContainsKey("ok") || !Convert.ToBoolean(data["ok"]) ||
+                        !data.ContainsKey("instance") || Convert.ToString(data["instance"]) != instance) return false;
+                    liveGatewayVersion = data.ContainsKey("version") ? Convert.ToString(data["version"]) : null;
+                    return true;
                 }
             }
             catch (HttpRequestException) { return false; }
@@ -115,18 +140,47 @@ internal static class PromptXSettings
         window.Icon = ImageFrom("mark.png");
         Find<Image>("Logo").Source = window.Icon;
         Find<Border>("Banner").Background = new ImageBrush(ImageFrom("banner.png")) { Stretch = Stretch.Fill };
-        Label("Version").Text = "v" + typeof(PromptXSettings).Assembly.GetName().Version.ToString(3);
         window.Width = Math.Min(window.Width, SystemParameters.WorkArea.Width);
         window.Height = Math.Min(window.Height, SystemParameters.WorkArea.Height);
-        Find<RadioButton>("SettingsTab").Checked += (s,e) => Page(false);
-        Find<RadioButton>("HistoryTab").Checked += (s,e) => Page(true);
+        Find<RadioButton>("SettingsTab").Checked += (s,e) => Page("Settings", "优化设置");
+        Find<RadioButton>("HistoryTab").Checked += (s,e) => Page("History", "优化记录");
+        Find<RadioButton>("ManageTab").Checked += (s,e) => Page("Manage", "应用管理");
         Find<RadioButton>("Client").Checked += (s,e) => Mode();
         Find<RadioButton>("Custom").Checked += (s,e) => Mode();
         Find<Button>("Service").Click += async (s,e) => await Connect();
         Find<Button>("Save").Click += async (s,e) => await Submit(false);
         Find<Button>("Test").Click += async (s,e) => await Submit(true);
         Find<Button>("Refresh").Click += (s,e) => LoadHistory();
-        Find<Button>("Update").Click += async (s,e) => await PromptXUpdate.Check(window, Find<Button>("Update"));
+        Label("Version").Text = "当前版本  v" + DesktopInstall.VersionText;
+        Label("Version").ToolTip = AppDomain.CurrentDomain.BaseDirectory;
+        var installedFile = typeof(PromptXSettings).Assembly.Location;
+        var installedFolder = Path.GetDirectoryName(installedFile);
+        Label("InstallPath").Text = installedFolder;
+        Label("DefaultPath").Text = "默认安装位置  " + DesktopInstall.DefaultFolder;
+        Find<Button>("OpenFolder").Click += (s,e) => {
+            try { Process.Start(new ProcessStartInfo(installedFolder) { UseShellExecute = true }); }
+            catch (Exception) { Label("ManageStatus").Text = "无法打开安装目录，请检查文件夹权限。"; }
+        };
+        Find<Button>("RepairLinks").Click += (s,e) => {
+            try {
+                if (!DesktopInstall.Same(installedFolder, DesktopInstall.RegisteredFolder())) {
+                    Label("ManageStatus").Text = "请从已安装的 PromptX 中修复快捷方式。";
+                    return;
+                }
+                bool desktop = Find<CheckBox>("DesktopLink").IsChecked == true;
+                bool menuOk = DesktopInstall.SyncLinks(DesktopInstall.Menu, installedFile, true);
+                bool desktopOk = DesktopInstall.SyncLinks(DesktopInstall.Desktop, installedFile, desktop);
+                Label("ManageStatus").Text = menuOk && desktopOk ? "快捷方式已更新。"
+                    : "部分入口无法更新，请检查同名快捷方式和文件夹权限。";
+            } catch (Exception) { Label("ManageStatus").Text = "无法更新快捷方式，请检查安装目录和访问权限。"; }
+        };
+        Find<Button>("Update").Click += async (s,e) => {
+            Find<RadioButton>("ManageTab").IsChecked = true;
+            SetBusy(true);
+            try { await PromptXUpdate.Check(window, Find<Button>("Update"), Label("UpdateStatus")); }
+            finally { SetBusy(false); }
+        };
+        Find<Button>("Uninstall").Click += (s,e) => PromptXUninstall.Request(window);
         historyTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         historyTimer.Tick += (s,e) => LoadHistory(onlyWhenChanged: true);
         window.Closed += (s,e) => historyTimer.Stop();
@@ -134,6 +188,10 @@ internal static class PromptXSettings
         Find<Button>("Copy0").Click += async (s,e) => await Copy(0);
         Find<Button>("Copy1").Click += async (s,e) => await Copy(1);
         Toggle.Click += async (s,e) => await Switch();
+        foreach (string name in ClientNames) {
+            string client = name;
+            Find<CheckBox>("Switch" + client).Click += async (s,e) => await Switch(client);
+        }
         Clear.Click += (s,e) => Hint();
         Key.PasswordChanged += (s,e) => Hint();
         Find<TextBox>("Address").TextChanged += (s,e) => Visible("AddressError", false);
@@ -143,10 +201,17 @@ internal static class PromptXSettings
         return window;
     }
 
-    private static void Page(bool history) {
-        Visible("History", history); Visible("Settings", !history);
-        Label("Heading").Text = history ? "优化记录" : "优化设置";
-        if (history) {
+    private static void Page(string page, string heading) {
+        Visible("History", page == "History");
+        Visible("Settings", page == "Settings");
+        Visible("Manage", page == "Manage");
+        Label("Heading").Text = heading;
+        if (page == "Manage") {
+            Find<CheckBox>("DesktopLink").IsChecked = DesktopInstall.HasShortcut(
+                DesktopInstall.Desktop, typeof(PromptXSettings).Assembly.Location);
+            Label("ManageStatus").Text = "";
+        }
+        if (page == "History") {
             LoadHistory();
             historyTimer.Start();
         } else {
@@ -177,17 +242,51 @@ internal static class PromptXSettings
         foreach(string name in new string[] { "Enabled", "ModelPanel", "Fields", "Save" })
             Find<UIElement>(name).IsEnabled = ready && !busy;
         Find<Button>("Service").IsEnabled = !busy;
+        Find<Button>("Update").IsEnabled = Find<Button>("Uninstall").IsEnabled = !busy;
+        Find<Button>("RepairLinks").IsEnabled = !busy;
+        foreach (string name in ClientNames)
+            Find<CheckBox>("Switch" + name).IsEnabled = ready && !busy && supportsClients && detected.Contains(name);
         Hint();
     }
     private static void DisplaySwitch() {
         Toggle.IsChecked = savedEnabled;
         Label("SwitchLabel").Text = savedEnabled ? "已开启" : "已关闭";
-        Label("Summary").Text = savedEnabled ? "发送前自动改写，保留原意和关键约束" : "当前保留原文，开启后将在发送前改写";
+        int count = 0;
+        foreach (string name in ClientNames) {
+            bool present = detected.Contains(name);
+            bool on = present && selected.ContainsKey(name) && selected[name];
+            Find<CheckBox>("Switch" + name).IsChecked = on;
+            var label = Label("State" + name);
+            bool active = on && savedEnabled && !failed.Contains(name);
+            if (active) count++;
+            label.Text = !present ? "未检测到" : !supportsClients ? "等待网关更新" :
+                restoring.Contains(name) ? "恢复直连中" : failed.Contains(name) ? "接入失败" :
+                !on ? "已关闭" : active ? "已开启" : "等待总开关";
+            label.Foreground = ColorOf(failed.Contains(name) || restoring.Contains(name) ? "#BF6324" : active ? "#177A69" : "#66718A");
+        }
+        Label("ClientHint").Text = !supportsClients ? "新版网关启动后可单独设置" : savedEnabled ? "开关自动保存" : "可预先选择，总开关开启后生效";
+        Label("Summary").Text = !savedEnabled ? "当前保留原文，已记住客户端选择" :
+            !supportsClients ? "发送前自动改写" : count == 0 ? "当前没有客户端启用优化" : "已为 " + count + " 个客户端开启发送前改写";
+    }
+    private static void ReadSwitches(Dictionary<string,object> data) {
+        savedEnabled = Convert.ToBoolean(data["enabled"]);
+        supportsClients = data.ContainsKey("clientEnabled");
+        var prefs = supportsClients ? (Dictionary<string,object>)data["clientEnabled"] : null;
+        detected.Clear(); failed.Clear(); restoring.Clear();
+        foreach (var item in (IEnumerable)data["clients"]) detected.Add(Convert.ToString(item));
+        if (data.ContainsKey("pendingEnable")) foreach (var item in (IEnumerable)data["pendingEnable"]) failed.Add(Convert.ToString(item));
+        if (data.ContainsKey("pendingRestore")) foreach (var item in (IEnumerable)data["pendingRestore"]) restoring.Add(Convert.ToString(item));
+        foreach (string name in ClientNames) selected[name] = prefs == null || !prefs.ContainsKey(name) || Convert.ToBoolean(prefs[name]);
+        DisplayClients(detected);
+        DisplaySwitch();
+        Note(Convert.ToString(data["message"]), failed.Count + restoring.Count > 0);
     }
     private static void ServiceStatus(bool ok) {
-        Label("Health").Text = ok ? "本地服务在线" : "连接失败 · 重试";
+        bool pending = ok && liveGatewayVersion != null && liveGatewayVersion != PackagedGatewayVersion;
+        Label("Health").Text = !ok ? "连接失败 · 重试" : pending ? "网关在线 · 下次登录更新" : "本地服务在线";
         Find<System.Windows.Shapes.Ellipse>("Dot").Fill = ColorOf(ok ? "#16BA92" : "#DB5862");
-        Find<Button>("Service").ToolTip = ok ? "检查本地服务状态" : "重新连接本地服务";
+        Find<Button>("Service").ToolTip = pending ? "当前网关 v" + liveGatewayVersion + "，下次启动时将使用 v" + PackagedGatewayVersion + "。"
+            : ok ? "检查本地服务状态" : "重新连接本地服务";
     }
     private static async Task Connect() {
         SetBusy(true);
@@ -196,8 +295,7 @@ internal static class PromptXSettings
             if(!ready) await LoadSettings();
             else {
                 var data = Json.Deserialize<Dictionary<string,object>>(await Get("/control/settings"));
-                savedEnabled = Convert.ToBoolean(data["enabled"]);
-                DisplaySwitch(); Note(Convert.ToString(data["message"]),false);
+                ReadSwitches(data);
             }
             ready = true; ServiceStatus(true);
         } catch(Exception error) {
@@ -211,7 +309,7 @@ internal static class PromptXSettings
 
     private static async Task LoadSettings() {
         var data = Json.Deserialize<Dictionary<string,object>>(await Get("/control/settings"));
-        savedEnabled = Convert.ToBoolean(data["enabled"]);
+        ReadSwitches(data);
         var optimizer = (Dictionary<string,object>)data["optimizer"];
         Find<RadioButton>(Convert.ToString(optimizer["mode"]) == "custom" ? "Custom" : "Client").IsChecked = true;
         string protocol = Convert.ToString(optimizer["protocol"]);
@@ -221,26 +319,24 @@ internal static class PromptXSettings
         savedKey = Convert.ToBoolean(optimizer["hasApiKey"]);
         Clear.IsChecked = false; Clear.IsEnabled = savedKey;
         Key.Clear();
-        var clients = new List<string>();
-        foreach(var item in (IEnumerable)data["clients"]) clients.Add(Convert.ToString(item));
-        DisplayClients(clients);
-        DisplaySwitch(); Mode(); Hint();
-        var pending = data.ContainsKey("pendingRestore") ? (ICollection)data["pendingRestore"] : null;
-        if (pending != null && pending.Count > 0) Note(Convert.ToString(data["message"]),true);
-        else Note("开关即时生效，切换后请重开 Codex 或 Claude Code。",false);
+        Mode(); Hint();
     }
     private static void DisplayClients(List<string> clients) {
         Visible("App0",clients.Contains("codex")); Visible("App1",clients.Contains("claude"));
         Visible("App2",clients.Contains("pi")); Visible("NoClients",clients.Count == 0);
     }
-    private static async Task Switch() {
+    private static async Task Switch(string client = null) {
         SetBusy(true);
         try {
-            bool next = Toggle.IsChecked == true;
-            string body = Json.Serialize(new { enabled = next });
+            string body = client == null ? Json.Serialize(new { enabled = Toggle.IsChecked == true }) :
+                Json.Serialize(new { clientEnabled = new Dictionary<string,bool> { { client, Find<CheckBox>("Switch" + client).IsChecked == true } } });
             var result = Json.Deserialize<Dictionary<string,object>>(await Post("/control/settings",body));
-            savedEnabled = next;
-            Note(Convert.ToString(result["message"]), false);
+            if (!result.ContainsKey("clients")) result = Json.Deserialize<Dictionary<string,object>>(await Get("/control/settings"));
+            ReadSwitches(result);
+            if (client != null && !supportsClients) Note("请在新版网关启动后再设置客户端。", true);
+            else if (failed.Count + restoring.Count == 0 && savedEnabled && client != null)
+                Note(client == "pi" ? "Pi 设置已保存，下次输入生效。" :
+                    selected[client] ? "已开启，请重开该客户端以加载优化配置。" : "已关闭。新消息原文透传，重开该客户端后直连。", false);
         } catch(Exception error) { Note(SafeMessage(error, "切换自动优化失败，请重试。"),true); }
         finally { DisplaySwitch(); SetBusy(false); }
     }
@@ -264,7 +360,10 @@ internal static class PromptXSettings
             if (test) {
                 var result = Json.Deserialize<Dictionary<string,object>>(response);
                 Note("模型测试成功，配置尚未保存。",false);
-                MessageBox.Show(window,"测试成功 · " + result["model"] + "\n\n" + result["optimized_prompt"],"PromptX",MessageBoxButton.OK,MessageBoxImage.Information);
+                string strategy = result.ContainsKey("strategy") ? "\n改写策略 · " + result["strategy"] : "";
+                if (result.ContainsKey("elapsed_ms"))
+                    strategy += "\n模型请求耗时 · " + (Convert.ToDouble(result["elapsed_ms"]) / 1000).ToString("0.00") + " 秒";
+                MessageBox.Show(window,"测试成功 · " + result["model"] + strategy + "\n\n" + result["optimized_prompt"],"PromptX",MessageBoxButton.OK,MessageBoxImage.Information);
             } else { await LoadSettings(); Note("模型设置已保存。",false); }
         } catch (Exception error) {
             var settingsError = error as SettingsError;

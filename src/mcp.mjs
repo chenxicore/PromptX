@@ -34,7 +34,7 @@ export function startMcp(config = getConfig()) {
       try {
         let result;
         if (message.method === "initialize") {
-          result = { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "promptx", version: "0.5.5" } };
+          result = { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "promptx", version: "0.5.21" } };
         } else if (message.method === "tools/list") {
           result = { tools };
         } else if (message.method === "tools/call") {

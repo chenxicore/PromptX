@@ -21,7 +21,7 @@ export async function handleSubmission(event, config, client = "unknown") {
     writeAudit(config, {
       type: "automatic_submission", client, session_id: event.session_id, turn_id: event.turn_id,
       original_prompt: event.prompt, optimized_prompt: event.prompt, delivery: "unchanged",
-      result: { optimized_prompt: event.prompt, backend: "passthrough", reason: "host_control_reply", model_called: false, optimizer_version: "0.5.5" }
+      result: { optimized_prompt: event.prompt, backend: "passthrough", reason: "host_control_reply", model_called: false, optimizer_version: "0.5.21" }
     });
     return {};
   }

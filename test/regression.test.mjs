@@ -8,9 +8,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parse } from "smol-toml";
 import { planGateway, applyGatewayEnabled, retryClientRestore, readGatewayState, gatewayHealth, stopGateway } from "../src/gateway-install.mjs";
-import { createGateway } from "../src/gateway-server.mjs";
-import { ReplacementStore, replaceModelRequest } from "../src/request-replacement.mjs";
+import { createGateway as gateway } from "../src/gateway-server.mjs";
+import { replaceModelRequest as replace, ReplacementStore } from "../src/request-replacement.mjs";
 import { acceptRewrite } from "../src/rewrite-policy.mjs";
+import { clientEnabled, clientPreferences, piDetected } from "../src/client-switches.mjs";
 
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "promptx-regression-"));
@@ -23,6 +24,12 @@ function fixture(t) {
   const plan = () => planGateway({ codexHome: dir, claudeHome: dir, statePath: file });
   return { dir, file, codex, claude, plan };
 }
+
+// These existing policy tests model a confirmed submit event. The event boundary
+// itself is covered separately in submission-events.test.mjs.
+const confirm = candidate => candidate.turnKey;
+const createGateway = (state, deps) => gateway(state, { confirm, ...deps });
+const replaceModelRequest = (body, options) => replace(body, { confirm, ...options });
 
 test("disabled install leaves direct settings alone and quoted provider tables round trip", t => {
   const { plan, codex } = fixture(t);
@@ -56,6 +63,71 @@ test("unreadable Claude is retried without rolling back Codex recovery", t => {
   retryClientRestore(state, file);
   assert.deepEqual(readGatewayState(file).pendingRestore, []);
   assert.equal(JSON.parse(fs.readFileSync(claude)).env.ANTHROPIC_BASE_URL, state.clients.claude.originalBase);
+});
+
+test("legacy switches default on and persist across master, save, restart and install", t => {
+  const { plan, file, codex, claude } = fixture(t);
+  const { state } = plan();
+  delete state.clientEnabled;
+  assert.deepEqual(clientPreferences(state), { codex: true, claude: true, pi: true });
+  const direct = fs.readFileSync(claude, "utf8");
+  const set = (enabled, patch) => applyGatewayEnabled(state, enabled, { stateFile: file, clientEnabled: patch });
+  set(false, { claude: false });
+  set(true);
+  const routed = fs.readFileSync(codex, "utf8");
+  assert.ok(routed.includes(state.clients.codex.localBase));
+  assert.equal(fs.readFileSync(claude, "utf8"), direct);
+  set(true, { pi: false });
+  set(false);
+  assert.ok(!fs.readFileSync(codex, "utf8").includes(state.clients.codex.localBase));
+  set(true);
+  assert.equal(fs.readFileSync(codex, "utf8"), routed);
+  assert.equal(fs.readFileSync(claude, "utf8"), direct);
+  assert.deepEqual(readGatewayState(file).clientEnabled, { codex: true, claude: false, pi: false });
+  assert.deepEqual(plan().state.clientEnabled, state.clientEnabled);
+  assert.deepEqual(plan().edits.map(edit => edit.file), [codex]);
+  assert.throws(() => set(true, { claude: "false" }), /invalid_client_switch/);
+  assert.throws(() => set(true, { other: true }), /invalid_client_switch/);
+  assert.equal(clientEnabled(state, "claude"), false);
+});
+
+test("a single client can fail activation or need restore while the other keeps working", t => {
+  const { plan, file, codex, claude } = fixture(t);
+  const { state } = plan();
+  const saved = fs.readFileSync(claude, "utf8");
+  fs.writeFileSync(claude, "{");
+  applyGatewayEnabled(state, true, { stateFile: file });
+  assert.deepEqual(state.pendingEnable, ["claude"]);
+  assert.ok(!clientEnabled(state, "claude"));
+  assert.ok(clientEnabled(state, "codex"));
+  const routed = fs.readFileSync(codex, "utf8");
+  fs.writeFileSync(claude, saved);
+  applyGatewayEnabled(state, true, { stateFile: file, clientEnabled: { claude: true } });
+  const local = fs.readFileSync(claude, "utf8");
+  assert.ok(local.includes(state.clients.claude.localBase));
+  fs.writeFileSync(claude, "{");
+  applyGatewayEnabled(state, true, { stateFile: file, clientEnabled: { claude: false } });
+  assert.deepEqual(state.pendingRestore, ["claude"]);
+  fs.writeFileSync(claude, local);
+  retryClientRestore(state, file);
+  assert.deepEqual(state.pendingRestore, []);
+  assert.equal(fs.readFileSync(codex, "utf8"), routed);
+  assert.equal(JSON.parse(fs.readFileSync(claude)).env.ANTHROPIC_BASE_URL, state.clients.claude.originalBase);
+});
+
+test("Pi CLI honors per-client preference and detects a configured Pi host", t => {
+  const { dir, file } = fixture(t);
+  fs.mkdirSync(path.dirname(file));
+  const cli = fileURLToPath(new URL("../bin/promptx.mjs", import.meta.url));
+  assert.equal(piDetected(dir), false);
+  fs.mkdirSync(path.join(dir, "extensions"));
+  fs.writeFileSync(path.join(dir, "extensions", "promptx-auto.ts"), "// fixture");
+  assert.equal(piDetected(dir), true);
+  for (const [master, pi, expected] of [[true, false, false], [true, true, true], [false, true, false]]) {
+    fs.writeFileSync(file, JSON.stringify({ enabled: master, clientEnabled: { pi }, optimizer: { mode: "client" } }));
+    const result = spawnSync(process.execPath, [cli, "is-enabled"], { env: { ...process.env, APPDATA: dir, XDG_CONFIG_HOME: dir } });
+    assert.equal(JSON.parse(result.stdout).enabled, expected);
+  }
 });
 
 test("pi requires explicitly enabled, readable settings", t => {
@@ -131,10 +203,25 @@ test("tool continuation after reload and model switch stays scoped to the same t
   const result = await replaceModelRequest({ model: "b", input }, options);
   assert.equal(result.body.input[0].content, "检查结果");
   assert.equal(result.newlyOptimized, false);
-  await assert.rejects(replaceModelRequest({ model: "b", input }, { ...options, sessionKey: "b" }), { code: "untracked_tool_continuation" });
+  const miss = await replaceModelRequest({ model: "b", input }, { ...options, sessionKey: "b" });
+  assert.equal(miss.changed, false);
+  assert.deepEqual(miss.body.input, input);
 });
 
 const rewrite = optimized_prompt => ({ optimized_prompt, task_type: "coding", changes: [], clarifying_questions: [], context_bindings: [], preserved_constraints: [] });
+
+test("repair only raw whitespace inside JSON strings and keep all validation checks", () => {
+  for (const prompt of ["好着没\n\n1", "A\tB\r\n30 秒", '他说"检查"\n路径 C:\\tmp\\file\n1']) {
+    const malformed = JSON.stringify(rewrite(prompt), null, 2).replace(/\\\\|\\[nrt]/g, s => s === "\\\\" ? s : JSON.parse('"' + s + '"'));
+    const accepted = acceptRewrite({ user_prompt: prompt }, malformed);
+    assert.equal(accepted.validation.valid, true);
+    assert.equal(accepted.optimized_prompt, prompt);
+    assert.equal(acceptRewrite({ user_prompt: prompt }, malformed + " extra").fallback_reason, "invalid_model_json");
+    assert.equal(acceptRewrite({ user_prompt: prompt }, malformed.slice(0, -1)).fallback_reason, "invalid_model_json");
+  }
+  const bad = JSON.stringify(rewrite("好着没\n\n2")).replaceAll("\\n", "\n");
+  assert.equal(acceptRewrite({ user_prompt: "好着没\n\n1" }, bad).fallback_reason, "numeric_constraint_lost");
+});
 
 test("numeric constraints preserve values and units", () => {
   const input = { user_prompt: "超时 30 秒" };

@@ -54,13 +54,18 @@ function buildService() {
 }
 
 if (process.platform === "win32" && fs.existsSync(frameworkCompiler)) {
+  const gatewayVersion = path.join(buildDir, "gateway-version.txt");
+  fs.writeFileSync(gatewayVersion, JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version);
   run(frameworkCompiler, [
+    "/resource:" + gatewayVersion + ",gateway-version.txt",
     "/nologo", "/target:winexe", "/platform:x64", "/optimize+", `/out:${settingsOutput}`,
     "/codepage:65001", "/reference:System.Xaml.dll", "/reference:System.Net.Http.dll", "/reference:System.Web.Extensions.dll",
     ...["WindowsBase", "PresentationCore", "PresentationFramework"].map(lib => "/reference:" + path.join(path.dirname(frameworkCompiler), "WPF", lib + ".dll")),
     "/win32icon:" + path.join(root, "native", "PromptX.ico"),
     ...["Settings.xaml", "mark.png", "banner.png"].map(name => "/resource:" + path.join(root, "native", name) + "," + name),
-    settingsSource,
+    settingsSource, "/reference:Microsoft.CSharp.dll",
+    path.join(root, "native", "DesktopInstall.cs"),
+    path.join(root, "native", "PromptXUninstall.cs"),
     path.join(root, "native", "PromptXUpdate.cs")
   ]);
   console.log(`Built ${settingsOutput}`);

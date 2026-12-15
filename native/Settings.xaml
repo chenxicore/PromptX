@@ -2,6 +2,20 @@
     Title="PromptX 设置" Width="960" Height="730" MinWidth="830" MinHeight="520" WindowStartupLocation="CenterScreen"
     Background="#F6F7FC" Foreground="#1C2138" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
+    <Style x:Key="ClientSwitch" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Border Name="Track" CornerRadius="12" Width="40" Height="23" Padding="3" Background="#B1B9CD">
+          <Ellipse Name="Knob" Fill="White" Width="17" Height="17" HorizontalAlignment="Left"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="#644BEA"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Track" Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="Card" TargetType="Border">
       <Setter Property="CornerRadius" Value="14"/><Setter Property="Background" Value="White"/>
       <Setter Property="BorderBrush" Value="#E3E6F0"/><Setter Property="BorderThickness" Value="1"/>
@@ -74,13 +88,29 @@
     <Grid.ColumnDefinitions><ColumnDefinition Width="204"/><ColumnDefinition/></Grid.ColumnDefinitions>
     <Border Background="White" BorderThickness="0,0,1,0" BorderBrush="#E6E8F1" Padding="16,28,16,18">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Top">
+        <StackPanel DockPanel.Dock="Bottom" Margin="10,12,0,2">
+          <TextBlock Name="Version" FontSize="13" Foreground="#59647F" Margin="2,0,0,9"/>
+          <Button Name="Update" Content="检查更新" HorizontalAlignment="Left" FontSize="13" Padding="12,6"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
           <StackPanel Orientation="Horizontal" Margin="8,0,0,36"><Image Name="Logo" Width="39" Height="39" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock Text="PromptX" FontFamily="Segoe UI" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Margin="9,-2,0,0"/></StackPanel>
           <RadioButton Name="SettingsTab" GroupName="Tabs" Style="{StaticResource Nav}" Margin="0,0,0,6" IsChecked="true">
             <DockPanel><Viewbox Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M3 6H7 M11 6H21 M3 17H14 M18 17H21 M7 4V8Q7 9 9 9T11 8V4Q11 3 9 3T7 4Z M14 15V19Q14 20 16 20T18 19V15Q18 14 16 14T14 15Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="优化设置" Margin="12,0,0,0" VerticalAlignment="Center"/></DockPanel>
           </RadioButton>
 <RadioButton Name="HistoryTab" GroupName="Tabs" Style="{StaticResource Nav}" Margin="0,0,0,6" IsChecked="false">
             <DockPanel><Viewbox Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M3 11A9 9 0 1 1 5 18 M3 5V11H9 M12 7V12L15 14" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="优化记录" Margin="12,0,0,0" VerticalAlignment="Center"/></DockPanel>
+          </RadioButton>
+          <RadioButton Name="ManageTab" GroupName="Tabs" Style="{StaticResource Nav}">
+            <DockPanel>
+              <Viewbox Width="20" Height="20">
+                <Canvas Width="24" Height="24">
+                  <Path Data="M3 5 Q3 3 5 3 H19 Q21 3 21 5 V15 Q21 17 19 17 H5 Q3 17 3 15 Z M12 17 V21 M8 21 H16 M7 8 H17 M7 12 H13"
+                        Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Canvas>
+              </Viewbox>
+              <TextBlock Text="应用管理" Margin="12,0,0,0" VerticalAlignment="Center"/>
+            </DockPanel>
           </RadioButton>
           <Border Height="1" Background="#ECEEF6" Margin="10,20,10,24"/>
           <TextBlock Text="已配置客户端" Style="{StaticResource Hint}" Margin="13,0,0,12"/>
@@ -98,11 +128,7 @@
           </StackPanel>
           <TextBlock Name="NoClients" Style="{StaticResource Hint}" Margin="13,8,0,0" Text="暂未检测到"/>
         </StackPanel>
-        <StackPanel VerticalAlignment="Bottom" Margin="12,0,0,7">
-          <TextBlock Text="PromptX Desktop" FontWeight="SemiBold" Foreground="#59647F"/>
-          <TextBlock Name="Version" FontSize="12" Foreground="#74809B" Margin="0,3,0,0"/>
-          <Button Name="Update" Content="检查更新" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="11,5"/>
-        </StackPanel>
+        </ScrollViewer>
       </DockPanel>
     </Border>
     <Grid Grid.Column="1" Margin="32,25,32,24">
@@ -143,7 +169,29 @@
               </StackPanel>
             </Grid>
           </Border>
-          <TextBlock Text="改写模型" Style="{StaticResource Section}"/>
+          <DockPanel Margin="0,18,0,10">
+            <TextBlock Text="客户端管理" FontSize="17" FontWeight="Bold"/>
+            <TextBlock Name="ClientHint" Style="{StaticResource Hint}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </DockPanel>
+          <Border Style="{StaticResource Card}" Padding="0,14">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="1"/><ColumnDefinition/><ColumnDefinition Width="1"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Grid.Column="1" Background="#E8EBF5"/><Border Grid.Column="3" Background="#E8EBF5"/>
+              <DockPanel Grid.Column="0" Margin="15,0">
+                <CheckBox Name="Switchcodex" DockPanel.Dock="Right" Style="{StaticResource ClientSwitch}" AutomationProperties.Name="Codex 自动优化"/>
+                <StackPanel><TextBlock Text="Codex" FontWeight="SemiBold"/><TextBlock Name="Statecodex" Margin="0,3,0,0" Style="{StaticResource Hint}" FontSize="12"/></StackPanel>
+              </DockPanel>
+              <DockPanel Grid.Column="2" Margin="15,0">
+                <CheckBox Name="Switchclaude" DockPanel.Dock="Right" Style="{StaticResource ClientSwitch}" AutomationProperties.Name="Claude Code 自动优化"/>
+                <StackPanel><TextBlock Text="Claude Code" FontWeight="SemiBold"/><TextBlock Name="Stateclaude" Margin="0,3,0,0" Style="{StaticResource Hint}" FontSize="12"/></StackPanel>
+              </DockPanel>
+              <DockPanel Grid.Column="4" Margin="15,0">
+                <CheckBox Name="Switchpi" DockPanel.Dock="Right" Style="{StaticResource ClientSwitch}" AutomationProperties.Name="Pi 自动优化"/>
+                <StackPanel><TextBlock Text="Pi" FontWeight="SemiBold"/><TextBlock Name="Statepi" Margin="0,3,0,0" Style="{StaticResource Hint}" FontSize="12"/></StackPanel>
+              </DockPanel>
+            </Grid>
+          </Border>
+          <TextBlock Text="改写模型" Style="{StaticResource Section}" ToolTip="自动匹配模型与接口，优先降低改写时的推理开销。正式任务沿用客户端的推理设置。"/>
           <Grid Name="ModelPanel">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <RadioButton Name="Client" Grid.Column="0" GroupName="Mode" MinHeight="90" IsChecked="true">
@@ -152,7 +200,7 @@
             </RadioButton>
 <RadioButton Name="Custom" Grid.Column="2" GroupName="Mode" MinHeight="90" IsChecked="false">
               <DockPanel><Border Background="#E9F3FF" Width="40" Height="40" CornerRadius="11" VerticalAlignment="Center"><Viewbox Width="23" Height="23"><Canvas Width="24" Height="24"><Path Data="M12 2L21 7V17L12 22 3 17V7Z M3 7L12 12 21 7 M12 12V22 M7.5 4.5L16.5 9.5" Stroke="#3986E5" StrokeThickness="1.85" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Border>
-              <StackPanel Margin="13,0,22,0" VerticalAlignment="Center"><TextBlock Text="独立改写模型" FontWeight="Bold" FontSize="15"/><TextBlock Text="单独设置接口和密钥" Margin="0,5,0,0" Style="{StaticResource Hint}"/></StackPanel></DockPanel>
+              <StackPanel Margin="13,0,22,0" VerticalAlignment="Center"><TextBlock Text="独立改写模型" FontWeight="Bold" FontSize="15"/><TextBlock Text="可单独选用轻量模型" Margin="0,5,0,0" Style="{StaticResource Hint}"/></StackPanel></DockPanel>
             </RadioButton>
           </Grid>
           <StackPanel Name="Flow">
@@ -230,6 +278,50 @@
         </StackPanel>
       </ScrollViewer>
       </DockPanel>
+      <ScrollViewer Name="Manage" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <Border Style="{StaticResource Card}" Padding="22,19">
+            <StackPanel>
+              <DockPanel>
+                <TextBlock Text="{Binding Text, ElementName=Version}" DockPanel.Dock="Right" Foreground="#5D48C9" VerticalAlignment="Center"/>
+                <TextBlock Text="PromptX" FontSize="19" FontWeight="Bold"/>
+              </DockPanel>
+              <TextBlock Name="UpdateStatus" Style="{StaticResource Hint}" Margin="0,9,0,0" Text="点击左下角「检查更新」获取最新发布版本。"/>
+              <Border Height="1" Background="#ECEEF6" Margin="0,18"/>
+              <DockPanel>
+                <Button Name="OpenFolder" DockPanel.Dock="Right" Content="打开目录" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="安装位置" FontWeight="SemiBold" FontSize="15"/>
+                  <TextBlock Name="InstallPath" TextWrapping="Wrap" Margin="0,8,0,4"/>
+                  <TextBlock Name="DefaultPath" Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Padding="22,19" Margin="0,16,0,0">
+            <StackPanel>
+              <DockPanel>
+                <Button Name="RepairLinks" DockPanel.Dock="Right" Content="更新快捷方式" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="快捷方式" FontWeight="SemiBold" FontSize="15"/>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,7,0,13" Text="修复开始菜单中的 PromptX 入口，并应用桌面快捷方式选项。"/>
+                  <CheckBox Name="DesktopLink" Content="在桌面显示 PromptX" Cursor="Hand" VerticalContentAlignment="Center"/>
+                </StackPanel>
+              </DockPanel>
+              <TextBlock Name="ManageStatus" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Padding="22,19" Margin="0,16,0,0">
+            <DockPanel>
+              <Button Name="Uninstall" Content="卸载 PromptX" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#B43549" BorderBrush="#EDCDD4" Margin="14,0,0,0"/>
+              <StackPanel>
+                <TextBlock Text="卸载应用" FontWeight="SemiBold" FontSize="15"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,7,0,0" Text="请先退出 AI 客户端。卸载会恢复直连，并保留模型设置和优化记录。"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
       <Grid Name="History" Grid.Row="1" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,15">

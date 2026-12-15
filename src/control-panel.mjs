@@ -13,7 +13,7 @@ export const CONTROL_PANEL_HTML = `<!doctype html>
 <label class="hint"><input id="clearKey" type="checkbox" style="width:auto"> 清除已保存的 Key</label>
 <p class="hint">Key 使用 Windows 当前账户的 DPAPI 加密后保存。测试按钮会发送一条固定示例提示词到所选模型，可能产生一次模型调用。</p></div>
 <div class="buttons"><button id="save">保存设置</button><button id="test" class="secondary">测试改写模型</button></div><div id="result" class="status hidden"></div></section>
-<section class="card"><h2>已接入客户端</h2><div id="clients" class="clients"></div><p class="hint">Codex / Claude Code 关闭优化时直连原模型地址；开启时才经过提示词替换。pi 由扩展在输入提交时处理。</p></section>
+<section class="card"><h2>客户端管理</h2><div id="clients" class="clients"></div><p class="hint">开关自动保存。总开关关闭时保留各客户端的选择。切换后请重开对应的 Codex 或 Claude Code 以加载新地址。</p></section>
 </main><script>
 const root=location.pathname.replace(/\\/ui\\/?$/,'');const $=id=>document.getElementById(id);let hasKey=false;
 function mode(){return document.querySelector('input[name="mode"]:checked')?.value||'client'}
@@ -21,9 +21,27 @@ function showResult(text,error=false){const e=$('result');e.textContent=text;e.c
 function refreshMode(){ $('custom').classList.toggle('hidden',mode()!=='custom') }
 document.querySelectorAll('input[name="mode"]').forEach(e=>e.addEventListener('change',refreshMode));
 async function request(path,options={}){const r=await fetch(root+path,{...options,headers:{'content-type':'application/json',...(options.headers||{})}});const data=await r.json();if(!r.ok)throw new Error(data.error||'请求失败');return data}
-async function load(){try{const data=await request('/control/settings');$('enabled').checked=data.enabled;document.querySelector('input[name="mode"][value="'+data.optimizer.mode+'"]').checked=true;$('protocol').value=data.optimizer.protocol;$('baseUrl').value=data.optimizer.baseUrl;$('model').value=data.optimizer.model;hasKey=data.optimizer.hasApiKey;$('apiKey').placeholder=hasKey?'已加密保存；输入新 Key 可替换':'请输入 API Key';refreshMode();$('clients').replaceChildren(...data.clients.map(name=>{const b=document.createElement('span');b.className='badge';b.textContent=name;return b}));$('status').textContent=data.enabled?'自动优化已开启':'自动优化已关闭';}catch(e){$('status').textContent=e.message;$('status').classList.add('error')}}
+function switches(data){
+  $('enabled').checked=data.enabled;
+  $('clients').replaceChildren(...Object.entries({codex:'Codex',claude:'Claude Code',pi:'Pi'}).map(([key,name])=>{
+    const label=document.createElement('label'), box=document.createElement('input');
+    label.className='badge row';box.type='checkbox';box.className='toggle';
+    box.disabled=!data.clients.includes(key);box.checked=!box.disabled&&data.clientEnabled[key];
+    label.append(name+(box.disabled?' · 未检测到':data.pendingEnable.includes(key)?' · 接入失败':''),box);
+    box.onchange=()=>toggle(box,{clientEnabled:{[key]:box.checked}});
+    return label;
+  }));
+  $('status').textContent=data.message;
+}
+async function toggle(box,patch){
+  box.disabled=true;
+  try{switches(await request('/control/settings',{method:'POST',body:JSON.stringify(patch)}))}
+  catch(e){box.checked=!box.checked;showResult(e.message,true)}
+  finally{box.disabled=false}
+}
+async function load(){try{const data=await request('/control/settings');switches(data);document.querySelector('input[name="mode"][value="'+data.optimizer.mode+'"]').checked=true;$('protocol').value=data.optimizer.protocol;$('baseUrl').value=data.optimizer.baseUrl;$('model').value=data.optimizer.model;hasKey=data.optimizer.hasApiKey;$('apiKey').placeholder=hasKey?'已加密保存；输入新 Key 可替换':'请输入 API Key';refreshMode()}catch(e){$('status').textContent=e.message;$('status').classList.add('error')}}
 async function save(){const payload={enabled:$('enabled').checked,optimizer:{mode:mode(),protocol:$('protocol').value,baseUrl:$('baseUrl').value,model:$('model').value,apiKey:$('apiKey').value,clearApiKey:$('clearKey').checked}};const data=await request('/control/settings',{method:'POST',body:JSON.stringify(payload)});$('apiKey').value='';$('clearKey').checked=false;showResult(data.message);await load()}
-$('save').addEventListener('click',async()=>{try{await save()}catch(e){showResult(e.message,true)}});$('enabled').addEventListener('change',async()=>{try{await save()}catch(e){$('enabled').checked=!$('enabled').checked;showResult(e.message,true)}});
+$('save').addEventListener('click',async()=>{try{await save()}catch(e){showResult(e.message,true)}});$('enabled').addEventListener('change',()=>toggle($('enabled'),{enabled:$('enabled').checked}));
 $('test').addEventListener('click',async()=>{try{if(mode()==='custom'&&$('apiKey').value)await save();else if(mode()==='custom'&&!hasKey)throw new Error('请先填写 API Key 并保存');else if(mode()==='client')throw new Error('复用模式会在真实客户端请求中测试；可切换为单独配置后测试');const d=await request('/control/test-model',{method:'POST',body:'{}'});showResult('测试成功：'+d.model+'，改写结果：'+d.optimized_prompt)}catch(e){showResult(e.message,true)}});
 load();
 </script></body></html>`;

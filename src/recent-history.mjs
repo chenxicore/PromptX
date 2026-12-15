@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { isCodexCompaction } from "./codex-compaction.mjs";
 
 const LIMIT = 10;
 const CHUNK = 65536;
@@ -15,6 +16,7 @@ export function isSubmission(event) {
     ["replace_input", "additional_context"].includes(event.delivery) &&
     !event.result?.fallback && event.result?.validation?.valid !== false &&
     typeof event.original_prompt === "string" && event.original_prompt.trim().length > 0 &&
+    !isCodexCompaction(event.client, event.original_prompt) &&
     typeof event.optimized_prompt === "string" && event.optimized_prompt.trim().length > 0;
 }
 

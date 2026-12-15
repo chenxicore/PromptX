@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { editProvider } from "./codex-settings.mjs";
 import { parse } from "smol-toml";
 import { defaultConfigPath, defaultAuditPath } from "./config.mjs";
+import { clientEnabled, clientPreferences } from "./client-switches.mjs";
 
 export function gatewayStatePath() { return path.join(path.dirname(defaultConfigPath()), "gateway.json"); }
 export function readGatewayState(file = gatewayStatePath()) { return JSON.parse(fs.readFileSync(file, "utf8")); }
@@ -42,12 +43,15 @@ export function planGateway(options = {}) {
   const file = options.statePath || gatewayStatePath();
   const previous = fs.existsSync(file) ? readGatewayState(file) : undefined;
   const state = previous || {
-    version: "0.5.5", instance: randomUUID(), token: randomBytes(24).toString("hex"), port: options.port || 18789,
+    version: "0.5.21", instance: randomUUID(), token: randomBytes(24).toString("hex"), port: options.port || 18789,
     enabled: false, optimizer: { mode: "client" }, auditPath: options.auditPath || defaultAuditPath(), cachePath: path.join(path.dirname(file), "replacements.json"), routes: {}, clients: {}, ...invocation()
   };
   state.enabled = options.enabled ?? state.enabled ?? true;
+  state.clientEnabled = clientPreferences(state);
+  state.pendingEnable = [];
+  state.stopped = false;
   state.optimizer ||= { mode: "client" };
-  Object.assign(state, invocation(), { version: "0.5.5" });
+  Object.assign(state, invocation(), { version: "0.5.21" });
   const codexFile = path.join(options.codexHome || process.env.CODEX_HOME || path.join(root, ".codex"), "config.toml");
   const claudeFile = path.join(options.claudeHome || process.env.CLAUDE_CONFIG_DIR || path.join(root, ".claude"), "settings.json");
   const edits = [];
@@ -66,8 +70,9 @@ export function planGateway(options = {}) {
       const old = state.clients.codex;
       state.routes.codex = { upstream };
       state.clients.codex = { file: codexFile, providerName, section, originalBase: upstream, originalWebsockets: provider.base_url === local && old ? old.originalWebsockets : (provider.supports_websockets ?? null), localBase: local };
-      if (state.enabled || provider.base_url === local) {
-        edits.push({ file: codexFile, original: text, content: editProvider(text, state.clients.codex, state.enabled) });
+      const active = clientEnabled(state, "codex");
+      if (active || provider.base_url === local) {
+        edits.push({ file: codexFile, original: text, content: editProvider(text, state.clients.codex, active) });
       }
     }
   }
@@ -82,11 +87,12 @@ export function planGateway(options = {}) {
       if (!upstream) throw new Error("Original Claude endpoint was not recorded");
       state.routes.claude = { upstream };
       state.clients.claude = { file: claudeFile, originalBase: upstream, localBase: local, originallyInSettings: state.clients.claude?.originallyInSettings ?? Boolean(settings.env?.ANTHROPIC_BASE_URL) };
-      if (state.enabled || state.clients.claude.originallyInSettings) {
+      const active = clientEnabled(state, "claude");
+      if (active || state.clients.claude.originallyInSettings) {
         settings.env ||= {};
-        settings.env.ANTHROPIC_BASE_URL = state.enabled ? local : upstream;
+        settings.env.ANTHROPIC_BASE_URL = active ? local : upstream;
       } else if (settings.env) delete settings.env.ANTHROPIC_BASE_URL;
-      if (state.enabled || configured === local) edits.push({ file: claudeFile, original, content: JSON.stringify(settings, null, 2) + "\n" });
+      if (active || configured === local) edits.push({ file: claudeFile, original, content: JSON.stringify(settings, null, 2) + "\n" });
     }
   }
   return { file, state, edits, unsupported };
@@ -161,21 +167,15 @@ export async function watchGateway(file, instance, pid) {
   await restoreAfterGatewayExit(file, instance, true);
 }
 
-// A broken client must never prevent another one from returning to direct mode.
-function restoreClientEndpoints(state) {
-  const pending = [];
-  for (const [name, client] of Object.entries(state.clients || {})) {
-    try {
-      const edits = planClientRouting({ clients: { [name]: client } }, false);
-      commitClientEdits(edits);
-    } catch { pending.push(name); }
-  }
-  return pending;
-}
-
 export function retryClientRestore(state, stateFile) {
-  if (state.enabled || state.stopped || !state.pendingRestore?.length) return;
-  const pending = restoreClientEndpoints(state);
+  if (state.stopped || !state.pendingRestore?.length) return;
+  const pending = state.pendingRestore.filter(name => {
+    if (clientEnabled(state, name) || !state.clients?.[name]) return false;
+    try {
+      commitClientEdits(planClientRouting({ clients: { [name]: state.clients[name] } }, false));
+      return false;
+    } catch { return true; }
+  });
   if (pending.join() === state.pendingRestore.join()) return;
   saveGatewayState(stateFile, { ...state, pendingRestore: pending });
   state.pendingRestore = pending;
@@ -261,14 +261,34 @@ export function saveGatewayState(file, state) {
   atomicWrite(file, JSON.stringify(state, null, 2) + "\n");
 }
 
-export function applyGatewayEnabled(state, enabled, { stateFile, optimizer = state.optimizer } = {}) {
-  const next = { ...state, enabled, optimizer, pendingRestore: [], stopped: false };
-  if (enabled) {
-    const edits = state.enabled ? [] : planClientRouting(state, true);
-    commitClientEdits(edits, () => { if (stateFile) saveGatewayState(stateFile, next); });
-  } else {
-    next.pendingRestore = restoreClientEndpoints(state);
+export function applyGatewayEnabled(state, enabled, { stateFile, optimizer = state.optimizer, clientEnabled: patch } = {}) {
+  const next = { ...state, enabled, optimizer, clientEnabled: clientPreferences(state, patch),
+    pendingRestore: [], pendingEnable: [], stopped: false };
+  const written = [];
+  try {
+    for (const [name, client] of Object.entries(state.clients || {})) {
+      if (enabled === state.enabled && patch && !Object.hasOwn(patch, name)) {
+        if (state.pendingRestore?.includes(name)) next.pendingRestore.push(name);
+        if (state.pendingEnable?.includes(name)) next.pendingEnable.push(name);
+        continue;
+      }
+      const active = clientEnabled(next, name);
+      if (enabled && active === clientEnabled(state, name) && !state.pendingRestore?.includes(name)) continue;
+      try {
+        const edits = planClientRouting({ clients: { [name]: client } }, active);
+        commitClientEdits(edits);
+        written.push(...edits.filter(edit => edit.original !== edit.content));
+      } catch {
+        // Keep other clients usable even if one config is locked or malformed.
+        (active ? next.pendingEnable : next.pendingRestore).push(name);
+      }
+    }
     if (stateFile) saveGatewayState(stateFile, next);
+  } catch (error) {
+    for (const edit of written.reverse()) {
+      if (fs.readFileSync(edit.file, "utf8") === edit.content) atomicWrite(edit.file, edit.original);
+    }
+    throw error;
   }
   Object.assign(state, next);
 }

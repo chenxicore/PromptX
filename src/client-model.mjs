@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parse } from "smol-toml";
+import { rewriteReasoning, rejectsReasoningField } from "./rewrite-reasoning.mjs";
 
 function jsonFile(file) { try { return JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")); } catch { return {}; } }
 function codedError(code) { const error = new Error(code); error.code = code; return error; }
@@ -62,6 +63,7 @@ export function modelRequest(descriptor, request) {
   } else {
     body = { model: descriptor.model, messages: [{ role: "system", content: request.system }, { role: "user", content: request.user }], stream: false };
   }
+  Object.assign(body, rewriteReasoning(descriptor));
   const passthroughHeaders = Object.fromEntries(Object.entries(descriptor.headers || {}).filter(([key]) => !["accept", "content-length", "content-encoding"].includes(key.toLowerCase())));
   return { url: url.toString(), body, headers: { ...passthroughHeaders, "content-type": "application/json", accept: "application/json", ...(descriptor.protocol === "anthropic" ? { "anthropic-version": "2023-06-01" } : {}) } };
 }
@@ -72,15 +74,56 @@ export function responseText(data, protocol) {
   return data.choices?.[0]?.message?.content || "";
 }
 
+async function readModelBody(response, timing, start) {
+  if (!response.body) return response.text();
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    timing.first_byte_ms ??= Date.now() - start;
+    bytes += chunk.length;
+    if (bytes > 8000000) throw codedError("client_response_too_large");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8").replace(/^\uFEFF/, "");
+}
+
+async function reasoningRejected(response, field) {
+  if (!field || ![400, 422].includes(response.status) || !response.body) return false;
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > 16384) return false;
+    chunks.push(chunk);
+  }
+  return rejectsReasoningField(Buffer.concat(chunks).toString("utf8"), field);
+}
+
 export async function callClientModel(descriptor, request, options = {}) {
   const fetchRequest = options.fetch || fetch;
+  const start = Date.now();
+  const timing = options.timing || {};
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs || 40000);
+  const budget = options.timeoutMs || 40000;
+  const timer = setTimeout(() => controller.abort(), budget);
   try {
     const prepared = modelRequest(descriptor, request);
-    const response = await fetchRequest(prepared.url, { method: "POST", headers: prepared.headers, body: JSON.stringify(prepared.body), signal: controller.signal, redirect: "error" });
-    if (!response.ok) throw codedError(`client_model_http_${response.status}`);
-    const raw = await response.text();
+    const field = Object.keys(rewriteReasoning(descriptor))[0];
+    const send = () => fetchRequest(prepared.url, { method: "POST", headers: prepared.headers, body: JSON.stringify(prepared.body), signal: controller.signal, redirect: "error" });
+    timing.reasoning_field = field || "default";
+    let response = await send();
+    if (options.allowCompatibilityRetry !== false && await reasoningRejected(response, field) && budget - (Date.now() - start) >= 1000) {
+      timing.compatibility_retry = { status: response.status, elapsed_ms: Date.now() - start };
+      delete prepared.body[field];
+      response = await send();
+    }
+    timing.headers_ms = Date.now() - start;
+    if (!response.ok) {
+      controller.abort();
+      throw codedError(`client_model_http_${response.status}`);
+    }
+    const raw = await readModelBody(response, timing, start);
+    timing.body_ms = Date.now() - start;
     if (raw.length > 2000000) throw codedError("client_response_too_large");
     let data;
     if (response.headers.get("content-type")?.includes("text/event-stream")) {
@@ -92,12 +135,14 @@ export async function callClientModel(descriptor, request, options = {}) {
     if (!data || data.status === "incomplete") throw codedError("client_response_incomplete");
     const text = responseText(data, descriptor.protocol);
     if (!text) throw codedError("client_response_empty");
-    const usage = data.usage ? Object.fromEntries(["input_tokens", "output_tokens", "total_tokens"].filter(key => typeof data.usage[key] === "number").map(key => [key, data.usage[key]])) : undefined;
-    return { text, model: descriptor.model, source: descriptor.source, usage };
+    const usage = data.usage ? Object.fromEntries(["input_tokens", "output_tokens", "total_tokens", "prompt_tokens", "completion_tokens"].filter(key => typeof data.usage[key] === "number").map(key => [key, data.usage[key]])) : undefined;
+    return { text, model: descriptor.model, source: descriptor.source, usage, timing };
   } catch (error) {
     // Never pass response bodies, endpoint credentials or raw fetch errors into
     // audit logs or the host conversation.
-    if (error.code?.startsWith("client_")) throw error;
-    throw codedError(controller.signal.aborted ? "client_model_timeout" : "client_model_request_failed");
+    // AbortError is a DOMException with a numeric code in Node's fetch implementation.
+    if (typeof error?.code === "string" && error.code.startsWith("client_")) throw error;
+    if (controller.signal.aborted) throw codedError("client_model_timeout");
+    throw codedError("client_model_request_failed");
   } finally { clearTimeout(timer); }
 }

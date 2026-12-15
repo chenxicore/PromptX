@@ -10,7 +10,8 @@ export const REWRITE_INSTRUCTIONS = `你是会话提示词编辑器。只改写�
 5. 清楚完整的请求可保持原文；不为变长而改写。“谢谢”等社交消息保持原文；“继续”在有明确未完成任务时可补全任务对象。
 6. context_bindings 每项用 reference 标记最新请求中的指代表述，resolved 写解析出的对象，evidence 必须逐字引用所提供历史消息中足以支持该解析的短句。
 7. preserved_constraints 逐字引用你保留的用户明确约束，可包括历史中仍适用的用户约束，不能用助手建议冒充用户要求。这些原句也应在改写中保持。changes 只描述真正发生的改进。
-只返回 JSON 对象：optimized_prompt（字符串）、task_type（字符串）、clarifying_questions（字符串数组）、changes（字符串数组）、context_bindings（{reference,resolved,evidence}数组）、preserved_constraints（字符串数组）。不要返回评分或置信度。`;
+只返回 JSON 对象：optimized_prompt（字符串）、task_type（字符串）、clarifying_questions（字符串数组）、changes（字符串数组）、context_bindings（{reference,resolved,evidence}数组）、preserved_constraints（字符串数组）。不要返回评分或置信度。
+只输入数字时不得猜测其含义，缺少明确上下文时保留数字原样。多行请求要保留各行意图，JSON 字符串中的换行用 \\n 转义，不加前言或代码围栏。`;
 
 export function prepareRewrite(input) {
   const prompt = String(input.user_prompt ?? input.prompt ?? "");
@@ -21,7 +22,24 @@ export function prepareRewrite(input) {
 export function parseRewrite(value) {
   if (typeof value !== "string") return value;
   const text = value.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  return JSON.parse(text);
+  try { return JSON.parse(text); }
+  catch (error) {
+    // Some editors emit literal line breaks in a quoted JSON value. Only
+    // escape those characters; malformed structure must still fail parsing.
+    let quoted = false;
+    let start = 0;
+    const parts = [];
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      if (quoted && char === "\\") { i++; continue; }
+      if (char === '"') quoted = !quoted;
+      if (!quoted || !["\n", "\r", "\t"].includes(char)) continue;
+      parts.push(text.slice(start, i), JSON.stringify(char).slice(1, -1));
+      start = i + 1;
+    }
+    if (!parts.length) throw error;
+    return JSON.parse(parts.join("") + text.slice(start));
+  }
 }
 
 function explicitConstraints(text) {
@@ -108,7 +126,7 @@ export function checkRewrite(input, result, options = {}) {
 }
 
 export function originalFallback(input, code, metadata = {}) {
-  return { optimized_prompt: String(input.user_prompt ?? input.prompt ?? ""), task_type: "unknown", should_ask: false, clarifying_questions: [], changes: [], context_bindings: [], preserved_constraints: [], backend: "original_fallback", fallback: true, fallback_reason: code, validation: { valid: false, flags: [code], method: "schema_and_evidence" }, optimizer_version: "0.5.5", ...metadata };
+  return { optimized_prompt: String(input.user_prompt ?? input.prompt ?? ""), task_type: "unknown", should_ask: false, clarifying_questions: [], changes: [], context_bindings: [], preserved_constraints: [], backend: "original_fallback", fallback: true, fallback_reason: code, validation: { valid: false, flags: [code], method: "schema_and_evidence" }, optimizer_version: "0.5.21", ...metadata };
 }
 
 export function acceptRewrite(input, raw, metadata = {}) {
@@ -119,5 +137,5 @@ export function acceptRewrite(input, raw, metadata = {}) {
   const userConstraints = [String(input.user_prompt ?? input.prompt ?? ""), ...(input.messages || []).filter(message => message.role === "user").map(message => message.content)].join("\n");
   const preservedConstraints = result.preserved_constraints.map(normalizeConstraint)
     .filter(item => item && userConstraints.includes(item) && result.optimized_prompt.includes(item));
-  return { optimized_prompt: result.optimized_prompt.trim(), task_type: result.task_type, should_ask: result.clarifying_questions.length > 0, clarifying_questions: result.clarifying_questions.slice(0, 3), changes: result.changes, context_bindings: result.context_bindings, preserved_constraints: preservedConstraints, backend: "client_model", fallback: false, validation, optimizer_version: "0.5.5", ...metadata };
+  return { optimized_prompt: result.optimized_prompt.trim(), task_type: result.task_type, should_ask: result.clarifying_questions.length > 0, clarifying_questions: result.clarifying_questions.slice(0, 3), changes: result.changes, context_bindings: result.context_bindings, preserved_constraints: preservedConstraints, backend: "client_model", fallback: false, validation, optimizer_version: "0.5.21", ...metadata };
 }
