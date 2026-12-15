@@ -44,7 +44,7 @@ function isPromptxHook(hook, client) {
   let command = hook.command || "";
   const encoded = command.match(/-EncodedCommand\s+(\S+)/i)?.[1];
   if (encoded) command = Buffer.from(encoded, "base64").toString("utf16le");
-  return /(?:^|[\\/"'\s])promptx(?:-win-x64)?(?:\.exe|\.mjs)?["'\s]/i.test(command) &&
+  return /(?:^|[\\/"'\s])promptx(?:-win-x64)?(?:\.exe|\.[cm]js)?["'\s]/i.test(command) &&
     new RegExp(`\\b(?:hook|submission-event) --client ${client || "(?:codex|claude)"}\\b`).test(command);
 }
 

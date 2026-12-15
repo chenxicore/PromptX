@@ -5,6 +5,7 @@ node_modules/
 *.exe
 *.zip
 *.msi
+*.dmg
 *.log
 *.jsonl
 *.promptx-backup-*

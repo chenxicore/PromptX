@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { getConfig } from "../src/config.mjs";
 import { normalizeInput, optimize, validateOptimization } from "../src/core.mjs";
@@ -25,6 +26,12 @@ import { cleanedPrompt, editableText } from "../src/request-replacement.mjs";
 
 const args = process.argv.slice(2);
 const command = args[0] || "help";
+if (process.platform === "darwin" && path.basename(process.argv[1] || "") === "promptx.cjs") {
+  process.umask(0o077);
+  const support = path.join(os.homedir(), "Library", "Application Support");
+  process.env.XDG_CONFIG_HOME = support;
+  process.env.XDG_STATE_HOME = support;
+}
 
 function flag(name, fallback = undefined) {
   const i = args.indexOf(name);
@@ -56,6 +63,10 @@ function finishPiRewrite(config, input, result) {
 }
 
 async function main() {
+  if (process.platform === "darwin" && command === "mac-desktop") {
+    const { desktop } = await import("../macos/desktop.mjs");
+    return print(await desktop(await inputValue()));
+  }
   if (command === "submission-event") {
     try {
       const input = await inputValue();

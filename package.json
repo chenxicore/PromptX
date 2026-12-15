@@ -9,7 +9,8 @@
   "scripts": {
     "test": "node --test",
     "start": "node ./bin/promptx.mjs serve",
-    "build:exe": "node ./build.mjs"
+    "build:exe": "node ./build.mjs",
+    "build:dmg": "bash macos/build.sh"
   },
   "engines": {
     "node": ">=18"
@@ -18,6 +19,7 @@
     "bin",
     "src",
     "native",
+    "macos",
     "adapters",
     "test",
     "README.md",

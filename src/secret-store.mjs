@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 
 const ENTROPY = "PromptX user model credential v1";
 const cleartextCache = new Map();
@@ -22,14 +23,22 @@ function protectWithDpapi(bytes, action) {
   return Buffer.from(result.stdout.trim(), "base64");
 }
 
+function macSecret(bytes, action) {
+  const helper = path.join(path.dirname(process.execPath), "PromptXKeys");
+  const result = spawnSync(helper, [action], { input: bytes, timeout: 30000, maxBuffer: 100000 });
+  if (result.error || result.status !== 0 || !result.stdout?.length) throw new Error("keychain_operation_failed");
+  return result.stdout;
+}
+const crypt = process.platform === "darwin" ? macSecret : protectWithDpapi;
+
 export function protectSecret(value) {
-  const encrypted = protectWithDpapi(Buffer.from(value, "utf8"), "protect").toString("base64");
+  const encrypted = crypt(Buffer.from(value, "utf8"), "protect").toString("base64");
   cleartextCache.set(encrypted, value);
   return encrypted;
 }
 export function unprotectSecret(value) {
   if (cleartextCache.has(value)) return cleartextCache.get(value);
-  const cleartext = protectWithDpapi(Buffer.from(value, "base64"), "unprotect").toString("utf8");
+  const cleartext = crypt(Buffer.from(value, "base64"), "unprotect").toString("utf8");
   cleartextCache.set(value, cleartext);
   return cleartext;
 }
