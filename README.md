@@ -1,8 +1,16 @@
-# PromptX for Windows
+# PromptX for Windows and macOS
 
-The local 0.5.23 installer includes PromptX Desktop and gateway 0.5.23.
+The Windows installer and macOS disk image include PromptX Desktop and gateway 0.5.23.
 
 PromptX rewrites confirmed user submissions **before the task model receives them**. Codex and Claude Code send requests through a local replacement gateway. Pi replaces interactive input in its extension.
+
+## macOS install
+
+Use the universal DMG from [GitHub Releases](https://github.com/chenxicore/PromptX/releases) on macOS 13 or newer, with Apple silicon or Intel. Open the disk image, drag **PromptX** to **Applications**, eject the image, then launch the installed app. The Node.js runtime is included. This build is ad hoc signed and has no Apple Developer ID or notarization. macOS may prevent the app from opening. Verify the download and follow your organization's software policy.
+
+Choose **接入客户端** to install the integrations for your account, then enable **自动优化** and reopen your clients. Use **应用管理** to change login startup or detect clients added later. Settings, prompt logs and recent history are under `~/Library/Application Support/promptx`. The encryption key for a custom model is stored in the login keychain. Before removing the app, exit the AI clients and choose **应用管理 → 移除 PromptX 接入** to restore direct connections.
+
+To build on macOS with Xcode command line tools and Node 22, run `npm ci` and `npm run build:dmg`. The build verifies the Node distributions, both architectures, code signatures and mounted disk image, and checks the copied application in an isolated home directory. The output is in `dist/`.
 
 ## Windows install
 
