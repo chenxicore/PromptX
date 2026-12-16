@@ -53,7 +53,7 @@ function checkSetup(entry, state) {
 
 function activityResult(name, trace, since) {
   const claude = name === "claude";
-  if (!trace) return result("仅配置匹配", "无法读取分客户端的运行情况。", "请核对网关版本。升级后若仍在运行旧网关，可在下次登录后再检查。", "idle");
+  if (!trace) return result("仅配置匹配", "无法读取分客户端的运行情况。", "请核对网关版本。Windows 升级后请保持设置窗口打开，等待网关空闲切换。", "idle");
   const seen = key => Number.isSafeInteger(trace[key]) && trace[key] >= since;
   const last = (...keys) => Math.max(0, ...keys.map(k => seen(k) ? trace[k] : 0));
   const success = last("kept", "edited");

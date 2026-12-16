@@ -22,6 +22,12 @@ export function claudeEvent(event) {
 
 export class SubmissionEvents {
   constructor() { this.pending = new Map(); }
+  hasUnclaimed() {
+    for (const event of this.pending.values()) {
+      if (!event.turn && event.expires > Date.now()) return true;
+    }
+    return false;
+  }
   record(event) {
     if (!token(event?.session) || !token(event.id) || !/^[a-f0-9]{64}$/.test(event.fingerprint)) return false;
     const key = event.session + ":" + event.id;

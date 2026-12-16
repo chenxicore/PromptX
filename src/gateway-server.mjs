@@ -18,6 +18,7 @@ import { clientEnabled, clientPreferences, piDetected } from "./client-switches.
 import { SubmissionEvents, submissionContext } from "./submission-events.mjs";
 
 const HOP_HEADERS = new Set(["host", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"]);
+export const GATEWAY_VERSION = "0.5.27";
 function cleanHeaders(headers, changed = false) {
   const connectionTokens = String(headers.connection || "").toLowerCase().split(",").map(token => token.trim());
   return Object.fromEntries(Object.entries(headers).filter(([key]) => !HOP_HEADERS.has(key.toLowerCase()) && !connectionTokens.includes(key.toLowerCase()) &&
@@ -91,7 +92,10 @@ export function createGateway(state, dependencies = {}) {
     return { enabled: state.enabled !== false, clientEnabled: clientPreferences(state), clients,
       pendingEnable: state.pendingEnable || [], pendingRestore: state.pendingRestore || [], message: statusMessage() };
   }
+  let active = 0;
   const server = http.createServer((request, response) => {
+    active++;
+    response.once("close", () => { active--; });
     handleRequest(request, response).catch(() => {
       if (!response.headersSent) send(response, 500, { error: "gateway_request_failed" });
       else response.destroy();
@@ -99,7 +103,7 @@ export function createGateway(state, dependencies = {}) {
   });
   async function handleRequest(request, response) {
     const url = new URL(request.url, "http://127.0.0.1");
-    if (url.pathname === "/healthz" && request.method === "GET") return send(response, 200, { ok: true, version: "0.5.26", instance: state.instance, mode: state.enabled === false ? "disabled" : "replace_input", enabled: state.enabled !== false, strict: state.enabled !== false, counters });
+    if (url.pathname === "/healthz" && request.method === "GET") return send(response, 200, { ok: true, version: GATEWAY_VERSION, idleUpgrade: true, instance: state.instance, mode: state.enabled === false ? "disabled" : "replace_input", enabled: state.enabled !== false, strict: state.enabled !== false, counters });
     const controlBase = `/${state.token}`;
     const isUi = url.pathname === `${controlBase}/ui` || url.pathname === `${controlBase}/ui/`;
     const isControl = url.pathname.startsWith(`${controlBase}/control/`);
@@ -115,6 +119,15 @@ export function createGateway(state, dependencies = {}) {
       return;
     }
     if (state.stopped) return send(response, 503, { error: "gateway_stopping" });
+    if (url.pathname === controlBase + "/control/upgrade" && request.method === "POST") {
+      if (!dependencies.stateFile) return send(response, 400, { error: "gateway_state_file_unknown" });
+      // The current request is counted. Check and close in the same event-loop turn.
+      if (active > 1 || events.hasUnclaimed()) return send(response, 409, { error: "gateway_busy" });
+      saveGatewayState(dependencies.stateFile, { ...state, stopped: true });
+      state.stopped = true;
+      server.close();
+      return send(response, 200, { stopping: true });
+    }
     if (isControl && url.pathname === controlBase + "/control/diagnostics" && request.method === "GET") {
       return send(response, 200, { activity, ...switches() });
     }
@@ -271,7 +284,8 @@ export async function runGateway(state, stateFile) {
   const server = createGateway(state, { stateFile });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(state.port, "127.0.0.1", resolve); });
   try {
-    if (state.stopped) {
+    if (state.stopped || state.version !== GATEWAY_VERSION) {
+      state.version = GATEWAY_VERSION;
       state.stopped = false;
       saveGatewayState(stateFile, state);
     }

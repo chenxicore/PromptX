@@ -15,7 +15,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-[assembly: AssemblyVersion("0.5.26.0")]
+[assembly: AssemblyVersion("0.5.27.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 [assembly: AssemblyProduct("PromptX")]
 [assembly: AssemblyTitle("PromptX")]
@@ -30,6 +30,7 @@ internal static class PromptXSettings
     private static DateTime historyLastWriteUtc;
     private static long historyLength = -1;
     private static DispatcherTimer historyTimer;
+    private static DispatcherTimer upgradeTimer;
     private static Window window;
     private static bool savedEnabled;
     private static readonly string[] ClientNames = { "codex", "claude", "pi" };
@@ -119,14 +120,17 @@ internal static class PromptXSettings
         {
             try
             {
-                using (var response = await Http.GetAsync(Origin + "/healthz", cancellation.Token))
+                using (var query = new HttpRequestMessage(HttpMethod.Get, Origin + "/healthz"))
                 {
-                    if (!response.IsSuccessStatusCode) return false;
-                    var data = Json.Deserialize<Dictionary<string, object>>(await response.Content.ReadAsStringAsync());
-                    if (!data.ContainsKey("ok") || !Convert.ToBoolean(data["ok"]) ||
-                        !data.ContainsKey("instance") || Convert.ToString(data["instance"]) != instance) return false;
-                    liveGatewayVersion = data.ContainsKey("version") ? Convert.ToString(data["version"]) : null;
-                    return true;
+                    query.Headers.ConnectionClose = true;
+                    using (var response = await Http.SendAsync(query, cancellation.Token)) {
+                        if (!response.IsSuccessStatusCode) return false;
+                        var data = Json.Deserialize<Dictionary<string, object>>(await response.Content.ReadAsStringAsync());
+                        if (!data.ContainsKey("ok") || !Convert.ToBoolean(data["ok"]) ||
+                            !data.ContainsKey("instance") || Convert.ToString(data["instance"]) != instance) return false;
+                        liveGatewayVersion = data.ContainsKey("version") ? Convert.ToString(data["version"]) : null;
+                        return true;
+                    }
                 }
             }
             catch (HttpRequestException) { return false; }
@@ -210,6 +214,9 @@ internal static class PromptXSettings
         };
         Find<Button>("Uninstall").Click += (s,e) => PromptXUninstall.Request(window);
         historyTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        upgradeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        upgradeTimer.Tick += async (s,e) => await RetryUpgrade();
+        window.Closed += (s,e) => upgradeTimer.Stop();
         historyTimer.Tick += (s,e) => LoadHistory(onlyWhenChanged: true);
         window.Closed += (s,e) => historyTimer.Stop();
         Find<ListBox>("List").SelectionChanged += (s,e) => ShowRecord();
@@ -311,11 +318,48 @@ internal static class PromptXSettings
         Note(Convert.ToString(data["message"]), failed.Count + restoring.Count > 0);
     }
     private static void ServiceStatus(bool ok) {
-        bool pending = ok && liveGatewayVersion != null && liveGatewayVersion != PackagedGatewayVersion;
-        Label("Health").Text = !ok ? "连接失败 · 重试" : pending ? "网关在线 · 下次登录更新" : "本地服务在线";
+        Version active;
+        bool pending = ok && Version.TryParse(liveGatewayVersion, out active) && active < new Version(PackagedGatewayVersion);
+        if (pending && window.IsVisible) upgradeTimer.Start(); else upgradeTimer.Stop();
+        Label("Health").Text = !ok ? "连接失败 · 重试" : pending ? "等待空闲更新网关" : "本地服务在线";
         Find<System.Windows.Shapes.Ellipse>("Dot").Fill = ColorOf(ok ? "#16BA92" : "#DB5862");
-        Find<Button>("Service").ToolTip = pending ? "当前网关 v" + liveGatewayVersion + "，下次启动时将使用 v" + PackagedGatewayVersion + "。"
+        Find<Button>("Service").ToolTip = pending ? "当前网关 v" + liveGatewayVersion + "。保持设置打开，空闲后自动切换到 v" + PackagedGatewayVersion + "。"
             : ok ? "检查本地服务状态" : "重新连接本地服务";
+    }
+    private static bool TryUpgrade() {
+        bool owner;
+        using (var mutex = new Mutex(true, DesktopInstall.MutexName, out owner)) {
+            if (!owner) return false;
+            try {
+                var exe = Path.Combine(Path.GetDirectoryName(typeof(PromptXSettings).Assembly.Location), "promptx.exe");
+                using (var child = Process.Start(new ProcessStartInfo(exe, "gateway-upgrade") {
+                    CreateNoWindow = true, UseShellExecute = false
+                })) {
+                    if (!child.WaitForExit(60000) || child.ExitCode != 0) throw new IOException();
+                    return true;
+                }
+            } finally { mutex.ReleaseMutex(); }
+        }
+    }
+    private static async Task RetryUpgrade() {
+        if (busy || !ready || !window.IsVisible) return;
+        upgradeTimer.Stop();
+        SetBusy(true);
+        try {
+            if (!await Task.Run(() => TryUpgrade())) { if (window.IsVisible) upgradeTimer.Start(); return; }
+            if (!window.IsVisible) return;
+            if (!await GatewayIsRunning(instance)) throw new IOException();
+            ServiceStatus(true);
+            if (liveGatewayVersion == PackagedGatewayVersion) {
+                ReadSwitches(Json.Deserialize<Dictionary<string,object>>(await Get("/control/settings")));
+                if (failed.Count == 0 && restoring.Count == 0) Note("本地网关已更新至 v" + liveGatewayVersion + "。", false);
+                DesktopInstall.CleanRetiredGateways(AppDomain.CurrentDomain.BaseDirectory);
+            }
+        } catch {
+            ServiceStatus(false);
+            Label("Health").Text = "网关更新待重试";
+            Note("未能确认新版网关已启动。请点击右上角重试。", true);
+        } finally { SetBusy(false); }
     }
     private static async Task Connect() {
         SetBusy(true);
@@ -696,6 +740,7 @@ internal static class PromptXSettings
     {
         using (var request = new HttpRequestMessage(method, Root + path))
         {
+            request.Headers.ConnectionClose = true;
             request.Headers.Add("Origin", Origin);
             if (json != null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
             using (var response = await Http.SendAsync(request))

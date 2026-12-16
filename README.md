@@ -1,6 +1,6 @@
 # PromptX for Windows and macOS
 
-The Windows installer and macOS disk image include PromptX Desktop and gateway 0.5.26.
+The Windows installer and macOS disk image include PromptX Desktop and gateway 0.5.27.
 
 PromptX rewrites confirmed user submissions **before the task model receives them**. Codex and Claude Code send requests through a local replacement gateway. Pi replaces interactive input in its extension.
 
@@ -18,7 +18,7 @@ To build on macOS with Xcode command line tools and Node 22, run `npm ci` and `n
 
 Desktop displays its version above **检查更新**. The Start menu and a matching installer both open Settings. Use **应用管理** to check the current and default program locations, open the installation folder, repair shortcuts or uninstall. For a full reinstall of the same binaries, start the installer with `--repair`. Only first-time installations offer a location chooser.
 
-Upgrades replace the executables on disk while an existing gateway keeps serving open clients. The new gateway binary takes effect on the next service start, normally at the next Windows sign-in. The settings window indicates when that change is pending. Closing the optimization switch restores the saved client endpoints. A running AI client can still use its cached local endpoint until you fully exit and reopen it. Close those clients before uninstalling to avoid interrupting requests.
+The Windows installer automatically restarts an older gateway when idle, preserving the master switch, client selections and model settings. If the window shows **等待空闲更新网关**, keep Settings open. It retries every eight seconds. Reopening Settings resumes retries. Older gateways through 0.5.26 require a quiet local port, so an idle connection may delay the switch. Let running tasks finish and avoid sending new messages during the brief restart. New requests during the switch can fail. Closing the optimization switch restores the saved client endpoints. A running AI client can still use its cached local endpoint until you fully exit and reopen it. Close those clients before uninstalling to avoid interrupting requests.
 
 Setup verifies the new shortcut before retiring older PromptX shortcuts, notifies Windows Shell of changes and removes completed installer downloads from its own update cache. Windows Search may still list manually downloaded installers and previously opened files. PromptX leaves Downloads and system-wide search history alone.
 

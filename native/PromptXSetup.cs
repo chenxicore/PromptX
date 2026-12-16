@@ -16,7 +16,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-[assembly: AssemblyVersion("0.5.26.0")]
+[assembly: AssemblyVersion("0.5.27.0")]
 [assembly: AssemblyProduct("PromptX")]
 [assembly: AssemblyTitle("PromptX 安装程序")]
 
@@ -156,7 +156,7 @@ internal static class PromptXSetup
             Find<TextBlock>("OptionTitle").Text = current == null ? "修复 PromptX" : "已安装 v" + current.ToString(3)
                 + (upgrade ? "   →   v" + DesktopInstall.VersionText : "");
             Find<TextBlock>("Description").Text = older ? "此安装包版本较旧，已阻止降级。请打开现有设置。"
-                : "沿用当前目录和个人设置。正在运行的网关会继续转发，新版网关下次启动时生效。";
+                : "保留当前设置。安装后自动重启空闲网关，检测到连接时将延后切换。";
             Find<TextBlock>("Status").Text = "如需更改目录，请先退出 AI 客户端，卸载 PromptX 后再重新安装。";
             install.Content = older ? "已安装更高版本" : upgrade ? "更新并打开设置" : "修复安装";
             install.IsEnabled = !older;
@@ -185,7 +185,7 @@ internal static class PromptXSetup
             reset.IsEnabled = open.IsEnabled = browse.IsEnabled = install.IsEnabled = toggle.IsEnabled = desktop.IsEnabled = false;
             install.Content = "正在安装…";
             status.Foreground = Brushes.SlateGray;
-            status.Text = "正在安装并检查客户端配置，请稍候。";
+            status.Text = existing ? "正在更新程序并检查网关是否空闲…" : "正在安装并检查客户端配置，请稍候。";
             try
             {
                 string warning = await Task.Run(() => Install(enable, shortcut));
@@ -255,7 +255,7 @@ internal static class PromptXSetup
         {
             var output = child.StandardOutput.ReadToEndAsync();
             var errors = child.StandardError.ReadToEndAsync();
-            if (!child.WaitForExit(30000))
+            if (!child.WaitForExit(command == "gateway-upgrade" ? 60000 : 30000))
                 throw new SetupError("等待 PromptX 后台服务超时，请稍后重试。");
             if (child.ExitCode != 0)
             {
@@ -318,7 +318,7 @@ internal static class PromptXSetup
         string suffix = "." + Guid.NewGuid().ToString("N");
         string stagedSettings = Settings + suffix + ".tmp", stagedService = Service + suffix + ".tmp";
         string settingsBackup = Settings + suffix + ".bak", serviceBackup = Service + suffix + ".bak";
-        bool settingsReplaced = false, serviceReplaced = false;
+        bool settingsReplaced = false, serviceReplaced = false, upgradeAttempted = false, wasEnabled = false;
         try
         {
             StageFile(Settings, stagedSettings);
@@ -346,8 +346,14 @@ internal static class PromptXSetup
                 catch (UnauthorizedAccessException) { throw new SetupError("网关文件被占用或无法写入，未停止当前服务。请检查目录权限后重试。"); }
                 serviceReplaced = true;
             }
-            // This checks the existing gateway instance before starting a missing one.
-            if (initialized) Run("gateway-open-settings");
+            if (initialized)
+            {
+                var state = Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(StateFile, Encoding.UTF8));
+                wasEnabled = state.ContainsKey("enabled") && Convert.ToBoolean(state["enabled"]);
+                upgradeAttempted = true;
+                // A busy listener stays online. Settings will retry after the installer exits.
+                Run("gateway-upgrade");
+            }
             TryDelete(settingsBackup);
             TryDelete(serviceBackup);
             if (File.Exists(serviceBackup))
@@ -364,6 +370,7 @@ internal static class PromptXSetup
             {
                 if (serviceReplaced) RestoreFile(Service, serviceBackup);
                 if (settingsReplaced) RestoreFile(Settings, settingsBackup);
+                if (upgradeAttempted) Run(wasEnabled ? "gateway-start" : "gateway-open-settings");
             }
             catch (Exception) { throw new SetupError("更新未完成，原版本备份仍在安装目录。请重新运行新版安装包。"); }
             throw;

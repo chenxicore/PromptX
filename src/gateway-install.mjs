@@ -43,7 +43,7 @@ export function planGateway(options = {}) {
   const file = options.statePath || gatewayStatePath();
   const previous = fs.existsSync(file) ? readGatewayState(file) : undefined;
   const state = previous || {
-    version: "0.5.26", instance: randomUUID(), token: randomBytes(24).toString("hex"), port: options.port || 18789,
+    version: "0.5.27", instance: randomUUID(), token: randomBytes(24).toString("hex"), port: options.port || 18789,
     enabled: false, optimizer: { mode: "client" }, auditPath: options.auditPath || defaultAuditPath(), cachePath: path.join(path.dirname(file), "replacements.json"), routes: {}, clients: {}, ...invocation()
   };
   state.enabled = options.enabled ?? state.enabled ?? true;
@@ -51,7 +51,7 @@ export function planGateway(options = {}) {
   state.pendingEnable = [];
   state.stopped = false;
   state.optimizer ||= { mode: "client" };
-  Object.assign(state, invocation(), { version: "0.5.26" });
+  Object.assign(state, invocation(), { version: "0.5.27" });
   const codexFile = path.join(options.codexHome || process.env.CODEX_HOME || path.join(root, ".codex"), "config.toml");
   const claudeFile = path.join(options.claudeHome || process.env.CLAUDE_CONFIG_DIR || path.join(root, ".claude"), "settings.json");
   const edits = [];
@@ -98,9 +98,11 @@ export function planGateway(options = {}) {
   return { file, state, edits, unsupported };
 }
 
-export async function gatewayHealth(state) {
+export async function gatewayHealth(state, close = false) {
   try {
-    const response = await fetch(`http://127.0.0.1:${state.port}/healthz`, { signal: AbortSignal.timeout(1000) });
+    const response = await fetch(`http://127.0.0.1:${state.port}/healthz`, {
+      signal: AbortSignal.timeout(1000), redirect: "error", headers: close ? { connection: "close" } : {}
+    });
     const body = await response.json();
     return body.instance === state.instance && ["replace_input", "disabled"].includes(body.mode) ? body : undefined;
   } catch { return undefined; }

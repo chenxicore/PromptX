@@ -15,7 +15,8 @@ import { prepareRewrite, acceptRewrite, originalFallback, REWRITE_INSTRUCTIONS }
 import { correctionInstructions, describeGatewayBlock, rewriteGatewayInput } from "../src/gateway-rewrite.mjs";
 import { rewriteWithClient } from "../src/rewrite-service.mjs";
 import { installGateway, uninstallGateway, startGateway, stopGateway, resumeGateway, restoreAfterGatewayExit, watchGateway, gatewayHealth, readGatewayState, gatewayStatePath } from "../src/gateway-install.mjs";
-import { runGateway } from "../src/gateway-server.mjs";
+import { GATEWAY_VERSION, runGateway } from "../src/gateway-server.mjs";
+import { upgradeGateway } from "../src/gateway-upgrade.mjs";
 import { spawn } from "node:child_process";
 import { callClientModel } from "../src/client-model.mjs";
 import { optimizerDescriptor } from "../src/model-settings.mjs";
@@ -84,8 +85,8 @@ async function main() {
     return print({});
   }
   if (command === "upgrade-clients") return print({ pi: upgradePiExtension(), claude: installClaudeEvent() });
-  if (command === "--version" || command === "version") return console.log("0.5.26");
-  if (command === "help") return console.log(`PromptX 0.5.26\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx diagnose\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
+  if (command === "--version" || command === "version") return console.log("0.5.27");
+  if (command === "help") return console.log(`PromptX 0.5.27\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx diagnose\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
   if (command === "init" || command === "auto-install") {
     const gateway = await installGateway();
     const automatic = installAutomatic();
@@ -115,6 +116,7 @@ async function main() {
   }
   if (command === "gateway-watch") return watchGateway(flag("--state"), flag("--instance"), Number(flag("--pid")));
   if (command === "gateway-open-settings") return print(await startGateway());
+  if (command === "gateway-upgrade") return print(await upgradeGateway(GATEWAY_VERSION));
   if (command === "upgrade-pi") return print({ updated: upgradePiExtension() });
   if (command === "ui") {
     const candidates = [
