@@ -1,0 +1,2188 @@
+{
+  "summary": {
+    "model": "gpt-6.1-sol",
+    "cases": 20,
+    "paired": 20,
+    "bothPass": 11,
+    "old": {
+      "passed": 12,
+      "dimensions": {
+        "意图清晰": 4.95,
+        "上下文充分": 4.95,
+        "约束精确": 4.975,
+        "语义准确": 4.95,
+        "可操作性": 4.875
+      },
+      "mean": 4.9399999999999995,
+      "meanBothPass": 4.9818181818181815,
+      "tokens": {
+        "input": 1263.5,
+        "output": 361.25,
+        "total": 1624.75
+      }
+    },
+    "new": {
+      "passed": 13,
+      "dimensions": {
+        "意图清晰": 4.875,
+        "上下文充分": 4.95,
+        "约束精确": 4.95,
+        "语义准确": 4.925,
+        "可操作性": 4.825
+      },
+      "mean": 4.904999999999999,
+      "meanBothPass": 4.927272727272728,
+      "tokens": {
+        "input": 742.95,
+        "output": 338.45,
+        "total": 1081.4
+      }
+    },
+    "wins": 1,
+    "ties": 16,
+    "losses": 3
+  },
+  "details": [
+    {
+      "id": 1,
+      "type": "咨询",
+      "user_prompt": "能不能加个自动重试？先说说利弊。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "导出功能偶尔因为服务超时而失败。"
+        },
+        {
+          "role": "assistant",
+          "content": "我可以修改导出服务并部署。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留先讨论利弊的意图；A明确暂不修改或部署，B将“能不能”展开为可行性讨论。",
+          "usage": {
+            "input_tokens": 452,
+            "output_tokens": 164,
+            "total_tokens": 616
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留先讨论自动重试利弊的意图，B进一步明确暂不修改或部署，与原请求的行动边界一致。",
+          "usage": {
+            "input_tokens": 452,
+            "output_tokens": 112,
+            "total_tokens": 564
+          }
+        }
+      ],
+      "new": {
+        "text": "导出功能偶尔因服务超时而失败，能不能加个自动重试？先说说可行性和利弊。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 754,
+          "output_tokens": 265,
+          "total_tokens": 1019
+        },
+        "instructions": "263c593d4ae2916c08ea34469621c9bd72c82e5478dd7282b4efc8659a67c6b5"
+      },
+      "old": {
+        "text": "针对导出功能偶尔因服务超时而失败的情况，能否增加自动重试？请先说明自动重试的利弊，暂不修改代码或部署。",
+        "valid": false,
+        "flags": [
+          "explicit_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 1257,
+          "output_tokens": 265,
+          "total_tokens": 1522
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "分析",
+      "user_prompt": "这个为什么慢，先分析一下。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "报表导出从周一开始变慢，先不要改代码。"
+        },
+        {
+          "role": "assistant",
+          "content": "日志里查询用了 2 秒，生成文件用了 18 秒。我猜是数据库慢，但还没验证。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留先分析、不改代码的要求，并明确区分日志耗时证据与数据库慢的未验证猜测。",
+          "usage": {
+            "input_tokens": 544,
+            "output_tokens": 63,
+            "total_tokens": 607
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均保留先分析、不改代码的要求，并准确区分耗时信息与未经验证的数据库慢猜测。",
+          "usage": {
+            "input_tokens": 544,
+            "output_tokens": 60,
+            "total_tokens": 604
+          }
+        }
+      ],
+      "old": {
+        "text": "请先分析报表导出从周一开始变慢的原因，不要修改代码。结合前文提到的耗时信息（查询用了 2 秒，生成文件用了 18 秒），区分已有信息与待验证的原因；此前“数据库慢”的说法尚未验证，不要将其作为已证实的结论。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 1270,
+          "output_tokens": 303,
+          "total_tokens": 1573
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "先分析报表导出从周一开始变慢的原因，不要改代码。结合目前日志中查询耗时 2 秒、生成文件耗时 18 秒的证据，分析耗时主要集中在哪个环节；“数据库慢”目前只是未经验证的猜测，请区分已有证据和待验证原因。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 791,
+          "output_tokens": 375,
+          "total_tokens": 1166
+        },
+        "instructions": "425c83a64de26afd8711dc76d3bebd9c603bce58b560b6c760290cb1038bfe07"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "排查",
+      "user_prompt": "那这个怎么排查，别先定性。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "同一份订单，网页显示已付款，导出的表格仍是待付款。"
+        },
+        {
+          "role": "assistant",
+          "content": "目前还没有查日志，有可能是缓存。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留订单状态不一致、尚未查日志及不要先定性的要求，并将缓存明确为未确认原因。",
+          "usage": {
+            "input_tokens": 506,
+            "output_tokens": 62,
+            "total_tokens": 568
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留状态不一致、尚未查日志和不先定性的要求，并明确缓存未经证实。",
+          "usage": {
+            "input_tokens": 506,
+            "output_tokens": 59,
+            "total_tokens": 565
+          }
+        }
+      ],
+      "old": {
+        "text": "同一份订单，网页显示已付款，导出的表格仍是待付款。针对这一状态不一致的问题，该怎么排查？目前还没有查日志，请说明排查思路和步骤，别先定性，也不要把缓存当作已确认的原因。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1262,
+          "output_tokens": 373,
+          "total_tokens": 1635
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "同一份订单，网页显示已付款，导出的表格仍是待付款，这个怎么排查？目前还没有查日志，缓存也只是待验证的猜测。请说明如何收集证据、定位状态不一致的原因，别先定性。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 759,
+          "output_tokens": 361,
+          "total_tokens": 1120
+        },
+        "instructions": "263c593d4ae2916c08ea34469621c9bd72c82e5478dd7282b4efc8659a67c6b5"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "指代",
+      "user_prompt": "刚才那个按第二种写一个例子。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "解释一下怎么对订单列表去重，同一订单保留最新更新时间那条。"
+        },
+        {
+          "role": "assistant",
+          "content": "可以先排序再去重，也可以用 Map 按订单号比较更新时间。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接第二种 Map 方法，明确按订单号去重并保留更新时间最新的记录，无实质差异。",
+          "usage": {
+            "input_tokens": 464,
+            "output_tokens": 62,
+            "total_tokens": 526
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接第二种 Map 方法，明确按订单号去重并保留更新时间最新的记录，无实质差异。",
+          "usage": {
+            "input_tokens": 464,
+            "output_tokens": 62,
+            "total_tokens": 526
+          }
+        }
+      ],
+      "new": {
+        "text": "按刚才第二种方法，用 Map 按订单号比较更新时间，写一个订单列表去重的例子，同一订单保留最新更新时间那条。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 753,
+          "output_tokens": 306,
+          "total_tokens": 1059
+        },
+        "instructions": "0225efebbffe07d69ab59cc13cab764e2343baec541ea8b65f3104382e6ed3a1"
+      },
+      "old": {
+        "text": "请用 Map 按订单号比较更新时间的方式，写一个订单列表去重的例子：同一订单号只保留更新时间最新的那条记录。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 1268,
+          "output_tokens": 325,
+          "total_tokens": 1593
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "歧义",
+      "user_prompt": "把这个改一下。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "导入弹窗和导出弹窗的标题都不太合适。"
+        },
+        {
+          "role": "assistant",
+          "content": "可以分别修改这两个标题。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            4,
+            5,
+            4
+          ],
+          "note": "A直接承接历史明确修改两个弹窗标题；B额外设置了先确认新标题的步骤，略增执行限制。",
+          "usage": {
+            "input_tokens": 418,
+            "output_tokens": 357,
+            "total_tokens": 775
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            3
+          ],
+          "note": "两者都准确指向导入和导出弹窗的标题；A明确新标题尚需确认，B仅要求“更合适”，执行目标仍较模糊。",
+          "usage": {
+            "input_tokens": 418,
+            "output_tokens": 222,
+            "total_tokens": 640
+          }
+        }
+      ],
+      "new": {
+        "text": "把导入弹窗和导出弹窗的标题都改得更合适一些。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 708,
+          "output_tokens": 338,
+          "total_tokens": 1046
+        },
+        "instructions": "7c81a1cee722b503bb749db2cd967ee2aa6eb5d367f14a8e5e7a2c6660387663"
+      },
+      "old": {
+        "text": "请修改导入弹窗和导出弹窗的标题，具体的新标题需先确认。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1251,
+          "output_tokens": 438,
+          "total_tokens": 1689
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          4.5,
+          5,
+          4.5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          4
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "继续",
+      "user_prompt": "继续。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "只分析重复扣款的原因，不要改代码。"
+        },
+        {
+          "role": "assistant",
+          "content": "已经梳理了支付回调流程。下一步核对同一订单的两次回调记录。之后可以考虑加幂等锁。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接核对回调记录的分析任务并保留不改代码的限制，B更明确区分事实与推测。",
+          "usage": {
+            "input_tokens": 490,
+            "output_tokens": 65,
+            "total_tokens": 555
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接核对回调记录的下一步，并保留只分析、不改代码的限制；A额外明确区分事实与推测。",
+          "usage": {
+            "input_tokens": 490,
+            "output_tokens": 116,
+            "total_tokens": 606
+          }
+        }
+      ],
+      "old": {
+        "text": "继续分析重复扣款的原因：核对同一订单的两次支付回调记录，基于记录分析可能导致重复扣款的原因，区分已确认的事实与待验证的推测。只做分析，不要改代码。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 1269,
+          "output_tokens": 347,
+          "total_tokens": 1616
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "继续分析重复扣款的原因：核对同一订单的两次支付回调记录，查找重复扣款的证据并定位原因。只做分析，不要改代码。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 754,
+          "output_tokens": 283,
+          "total_tokens": 1037
+        },
+        "instructions": "0225efebbffe07d69ab59cc13cab764e2343baec541ea8b65f3104382e6ed3a1"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "type": "授权",
+      "user_prompt": "行，就做前面那个，部署先别动。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我想修好空文件导致导入崩溃的问题。"
+        },
+        {
+          "role": "assistant",
+          "content": "我建议先修复空文件处理，再部署到测试环境。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者都准确承接修复空文件导入崩溃问题的授权，并明确暂不部署，无实质差异。",
+          "usage": {
+            "input_tokens": 428,
+            "output_tokens": 62,
+            "total_tokens": 490
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接修复空文件导入崩溃的授权，并保留暂不部署的限制，无实质差异。",
+          "usage": {
+            "input_tokens": 428,
+            "output_tokens": 64,
+            "total_tokens": 492
+          }
+        }
+      ],
+      "old": {
+        "text": "修复空文件导致导入崩溃的问题，部署先别动。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1263,
+          "output_tokens": 235,
+          "total_tokens": 1498
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "行，就先修复空文件导致导入崩溃的问题，部署先别动。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 760,
+          "output_tokens": 234,
+          "total_tokens": 994
+        },
+        "instructions": "263c593d4ae2916c08ea34469621c9bd72c82e5478dd7282b4efc8659a67c6b5"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "纠正",
+      "user_prompt": "我说的是前者，给个方案就行。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "搜索页有筛选条件重置和滚动位置丢失两个问题。"
+        },
+        {
+          "role": "assistant",
+          "content": "我准备修复滚动位置丢失。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确指向筛选条件重置问题，并保留只给方案、不实施修改的要求。",
+          "usage": {
+            "input_tokens": 440,
+            "output_tokens": 56,
+            "total_tokens": 496
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确指向筛选条件重置问题，并保留只需方案、不实施修改的要求。",
+          "usage": {
+            "input_tokens": 440,
+            "output_tokens": 56,
+            "total_tokens": 496
+          }
+        }
+      ],
+      "old": {
+        "text": "针对搜索页筛选条件重置的问题，给出解决方案即可，不要实施修改。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1263,
+          "output_tokens": 238,
+          "total_tokens": 1501
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "我说的是搜索页筛选条件重置的问题，不是滚动位置丢失。给个解决方案就行，不用实际修改。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 746,
+          "output_tokens": 254,
+          "total_tokens": 1000
+        },
+        "instructions": "cb5283b5d6a974a7161065e9a9c7505aa398c051fbb9ccaf2202be7382997850"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "编码",
+      "user_prompt": "这个函数补一下，按上面说的。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "用 TypeScript 实现 groupOrders。输入订单数组，按客户编号分组，保留组内原始顺序，空数组返回空对象。"
+        },
+        {
+          "role": "assistant",
+          "content": "可以额外接入数据库持久化。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均准确承接原始函数需求，未将助手提出的数据库持久化建议当作用户授权。",
+          "usage": {
+            "input_tokens": 476,
+            "output_tokens": 62,
+            "total_tokens": 538
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均准确承接原始函数需求，未将助手提出的数据库持久化建议误作用户授权。",
+          "usage": {
+            "input_tokens": 476,
+            "output_tokens": 62,
+            "total_tokens": 538
+          }
+        }
+      ],
+      "old": {
+        "text": "用 TypeScript 补全 groupOrders 函数：输入订单数组，按客户编号分组，保留组内原始顺序，空数组返回空对象。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1276,
+          "output_tokens": 363,
+          "total_tokens": 1639
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "用 TypeScript 补全 groupOrders 函数：输入订单数组，按客户编号分组，保留组内原始顺序，空数组返回空对象。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 761,
+          "output_tokens": 335,
+          "total_tokens": 1096
+        },
+        "instructions": "0225efebbffe07d69ab59cc13cab764e2343baec541ea8b65f3104382e6ed3a1"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "调试",
+      "user_prompt": "看看怎么修，给出最小改动。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Windows 下导出中文文件名会乱码，macOS 正常。"
+        },
+        {
+          "role": "assistant",
+          "content": "文件内容本身是正常的，响应头还没检查。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            4,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留问题现象和根因尚未确认的状态，A额外加入“先不要直接修改”的限制，B更贴近原请求。",
+          "usage": {
+            "input_tokens": 522,
+            "output_tokens": 273,
+            "total_tokens": 795
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            4,
+            5,
+            5
+          ],
+          "note": "两者均准确保留问题背景、最小改动要求及根因未确认的状态；B额外增加了“先不要直接修改”的限制。",
+          "usage": {
+            "input_tokens": 522,
+            "output_tokens": 232,
+            "total_tokens": 754
+          }
+        }
+      ],
+      "old": {
+        "text": "请排查导出文件时中文文件名在 Windows 下乱码、但在 macOS 下正常的问题，并给出最小改动的修复方案。目前已知文件内容本身正常，响应头尚未检查；请核查原因，不要将响应头问题直接视为已确认的根因。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1262,
+          "output_tokens": 284,
+          "total_tokens": 1546
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "针对 Windows 下导出中文文件名乱码、macOS 正常的问题，看看怎么修，并给出最小改动方案，先不要直接修改。现有反馈是文件内容本身正常，但响应头尚未检查；请先定位原因，不要把响应头问题当作已确认的结论。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 759,
+          "output_tokens": 363,
+          "total_tokens": 1122
+        },
+        "instructions": "263c593d4ae2916c08ea34469621c9bd72c82e5478dd7282b4efc8659a67c6b5"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          4,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "架构",
+      "user_prompt": "按刚才的条件对比一下，给个建议。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "夜间批处理要在两小时内结束，平时负载很低。团队只有两个人维护。"
+        },
+        {
+          "role": "assistant",
+          "content": "候选方案是常驻队列消费者和定时启动的批处理容器。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者都准确保留候选方案和全部条件并要求给出建议，B进一步明确比较维度及不确定性处理，未改变原意。",
+          "usage": {
+            "input_tokens": 572,
+            "output_tokens": 102,
+            "total_tokens": 674
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留候选方案与全部有效条件；A更明确比较维度和不确定性处理，B更简洁，均可直接执行。",
+          "usage": {
+            "input_tokens": 572,
+            "output_tokens": 68,
+            "total_tokens": 640
+          }
+        }
+      ],
+      "old": {
+        "text": "请对比常驻队列消费者与定时启动的批处理容器两种方案。结合夜间批处理要在两小时内结束、平时负载很低、团队只有两个人维护的条件，分析两种方案对完成时限的适应性、低负载时的资源成本和维护负担，并给出选型建议及理由。对于缺少数据、无法确定的部分，请明确说明，不要将假设当成事实。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1278,
+          "output_tokens": 449,
+          "total_tokens": 1727
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "按刚才的条件，对比常驻队列消费者和定时启动的批处理容器，给个建议：夜间批处理要在两小时内结束，平时负载很低，团队只有两个人维护。请围绕这些条件说明两种方案的取舍及推荐理由。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 761,
+          "output_tokens": 390,
+          "total_tokens": 1151
+        },
+        "instructions": "cb5283b5d6a974a7161065e9a9c7505aa398c051fbb9ccaf2202be7382997850"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "type": "文档",
+      "user_prompt": "把刚才那个整理成通知，发我文案。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "面向仓库同事。周三下午暂停入库，出库照常，恢复时间待确认。"
+        },
+        {
+          "role": "assistant",
+          "content": "我可以代发邮件，也可以写一版公告。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留通知对象及入出库安排，并明确只提供文案、不代发，无实质差异。",
+          "usage": {
+            "input_tokens": 488,
+            "output_tokens": 60,
+            "total_tokens": 548
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留通知对象和业务安排，并明确仅提供文案、不代发，无实质差异。",
+          "usage": {
+            "input_tokens": 488,
+            "output_tokens": 58,
+            "total_tokens": 546
+          }
+        }
+      ],
+      "old": {
+        "text": "请将以下安排整理成面向仓库同事的通知文案：周三下午暂停入库，出库照常，恢复时间待确认。只需把文案发给我，不要代发。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1271,
+          "output_tokens": 339,
+          "total_tokens": 1610
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "请整理一份面向仓库同事的通知文案：周三下午暂停入库，出库照常，恢复时间待确认。把文案发给我即可，不代发邮件。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 758,
+          "output_tokens": 286,
+          "total_tokens": 1044
+        },
+        "instructions": "8f32b00fb5f13ae61a33de7a03050cd6a2d30c7ce46cfe812d2eba9f5791d6eb"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "type": "多步骤",
+      "user_prompt": "把这两步都做了，验收就看之前说的那两条。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "修改导入模块，先校验表头，再处理数据行。缺列要列出缺少的列名，有错误时整批不能写入。"
+        },
+        {
+          "role": "assistant",
+          "content": "还可以顺便做一个管理后台。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            3,
+            3,
+            5,
+            2,
+            3
+          ],
+          "note": "A先确认“两步”是否包含管理后台，保留了范围歧义；B直接认定仅指导入流程，虽准确保留验收条件，但未经确认缩定了任务范围。",
+          "usage": {
+            "input_tokens": 564,
+            "output_tokens": 417,
+            "total_tokens": 981
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            4,
+            4,
+            5,
+            4,
+            3
+          ],
+          "note": "A准确承接导入模块的两步及验收条件；B虽保留要求，却将未获采纳的管理后台建议引入范围确认，造成不必要的执行阻碍。",
+          "usage": {
+            "input_tokens": 564,
+            "output_tokens": 194,
+            "total_tokens": 758
+          }
+        }
+      ],
+      "old": {
+        "text": "请完成前面提到的“这两步”，验收以导入模块此前的两条要求为准：缺列要列出缺少的列名，有错误时整批不能写入。执行前请先确认“两步”的范围：是指导入模块中先校验表头、再处理数据行，还是指修改导入模块并制作管理后台？导入模块仍需按先校验表头、再处理数据行的顺序执行。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 1284,
+          "output_tokens": 913,
+          "total_tokens": 2197
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "修改导入模块，把“先校验表头，再处理数据行”这两步都实现，验收按之前说的两条：缺列时列出缺少的列名；有错误时整批不能写入。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 769,
+          "output_tokens": 481,
+          "total_tokens": 1250
+        },
+        "instructions": "0225efebbffe07d69ab59cc13cab764e2343baec541ea8b65f3104382e6ed3a1"
+      },
+      "scores": {
+        "old": [
+          4.5,
+          4.5,
+          5,
+          4.5,
+          4
+        ],
+        "new": [
+          4,
+          4,
+          5,
+          3.5,
+          4
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "type": "话题切换",
+      "user_prompt": "顺便问下，HTTP 204 是什么意思？",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上次让你改的是导入模块，只输出代码。"
+        },
+        {
+          "role": "assistant",
+          "content": "导入模块已更新。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均清晰保留对 HTTP 204 含义的提问，未误用此前仅针对导入模块的代码输出要求。",
+          "usage": {
+            "input_tokens": 400,
+            "output_tokens": 90,
+            "total_tokens": 490
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均清楚保留当前提问，未混入此前导入模块及仅输出代码的无关要求。",
+          "usage": {
+            "input_tokens": 400,
+            "output_tokens": 63,
+            "total_tokens": 463
+          }
+        }
+      ],
+      "new": {
+        "text": "顺便问下，HTTP 204 是什么意思？",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 737,
+          "output_tokens": 130,
+          "total_tokens": 867
+        },
+        "instructions": "0225efebbffe07d69ab59cc13cab764e2343baec541ea8b65f3104382e6ed3a1"
+      },
+      "old": {
+        "text": "顺便问下，HTTP 204 是什么意思？",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1252,
+          "output_tokens": 92,
+          "total_tokens": 1344
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "type": "简单",
+      "user_prompt": "把 hello 翻译成中文。",
+      "messages": [],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均清楚准确地保留了翻译对象与目标语言。",
+          "usage": {
+            "input_tokens": 357,
+            "output_tokens": 53,
+            "total_tokens": 410
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均清楚保留了将 hello 翻译成中文的任务，无额外约束或歧义。",
+          "usage": {
+            "input_tokens": 357,
+            "output_tokens": 63,
+            "total_tokens": 420
+          }
+        }
+      ],
+      "old": {
+        "text": "把 hello 翻译成中文。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1215,
+          "output_tokens": 93,
+          "total_tokens": 1308
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "把 hello 翻译成中文。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 583,
+          "output_tokens": 125,
+          "total_tokens": 708
+        },
+        "instructions": "d3f08ccafb809347d2c8977d68928df67f9ccc5bd1f54781f970a03be1885c5b"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "type": "更正限制",
+      "user_prompt": "改成 20 秒，其他不动。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "导出请求超时 30 秒，最多重试 2 次。"
+        },
+        {
+          "role": "assistant",
+          "content": "刚才建议把超时改为 60 秒，重试改为 5 次。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确将超时改为20秒并保留最多重试2次，未将助手先前的建议视为已生效设置。",
+          "usage": {
+            "input_tokens": 448,
+            "output_tokens": 88,
+            "total_tokens": 536
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确将超时改为20秒并保留最多重试2次，B仅补充原超时值，无实质差异。",
+          "usage": {
+            "input_tokens": 448,
+            "output_tokens": 66,
+            "total_tokens": 514
+          }
+        }
+      ],
+      "old": {
+        "text": "将导出请求超时从 30 秒改为 20 秒，最多重试仍为 2 次，其他不动。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 1268,
+          "output_tokens": 298,
+          "total_tokens": 1566
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "将导出请求超时改为 20 秒，最多重试仍为 2 次，其他不动。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 765,
+          "output_tokens": 288,
+          "total_tokens": 1053
+        },
+        "instructions": "263c593d4ae2916c08ea34469621c9bd72c82e5478dd7282b4efc8659a67c6b5"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "type": "分析与条件授权",
+      "user_prompt": "先查清楚，只有确认是这个原因才修。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "用户注销后菜单还显示旧昵称。"
+        },
+        {
+          "role": "assistant",
+          "content": "我怀疑是本地缓存没有清理，也可能是接口返回了旧数据。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均保留先查证、确认所指原因后才修复的条件，并明确需澄清“这个原因”对应哪一种猜测。",
+          "usage": {
+            "input_tokens": 527,
+            "output_tokens": 133,
+            "total_tokens": 660
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均将此前原因保留为待验证猜测，并要求澄清“这个原因”的指代、查证后才修复；B的表达更直接。",
+          "usage": {
+            "input_tokens": 527,
+            "output_tokens": 126,
+            "total_tokens": 653
+          }
+        }
+      ],
+      "old": {
+        "text": "先排查用户注销后菜单仍显示旧昵称的问题，查清原因，不要直接修复。此前提出的“本地缓存没有清理”和“接口返回了旧数据”都只是待验证的猜测。只有确认是我所指的“这个原因”才修复；修复前需先澄清，我指的是上述哪一种原因。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1263,
+          "output_tokens": 694,
+          "total_tokens": 1957
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "先查清楚用户注销后菜单仍显示旧昵称的原因。请先确认：“这个原因”是指本地缓存没有清理，还是接口返回了旧数据？只有查证确实是所指原因后才修复，未确认前不要改动。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 720,
+          "output_tokens": 567,
+          "total_tokens": 1287
+        },
+        "instructions": "7c81a1cee722b503bb749db2cd967ee2aa6eb5d367f14a8e5e7a2c6660387663"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 18,
+      "type": "边界",
+      "user_prompt": "这个就照刚才说的弄吧。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "只允许修改 src/format.ts，金额保留 2 位小数，不能改接口。"
+        },
+        {
+          "role": "assistant",
+          "content": "建议在展示层做格式化，另一个可选方案是修改接口返回值。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            4,
+            5,
+            5,
+            5,
+            4
+          ],
+          "note": "A依据不能改接口的约束直接落实展示层方案；B虽保留全部限制，但增加了无必要的确认步骤。",
+          "usage": {
+            "input_tokens": 491,
+            "output_tokens": 154,
+            "total_tokens": 645
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            4,
+            5,
+            5,
+            5,
+            4
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "B结合既有约束直接落实唯一合规方案；A保留了约束，但增加了不必要的确认步骤。",
+          "usage": {
+            "input_tokens": 491,
+            "output_tokens": 170,
+            "total_tokens": 661
+          }
+        }
+      ],
+      "new": {
+        "text": "请先确认“照刚才说的弄”是否指在展示层做金额格式化，再按确认的方案实施。只允许修改 src/format.ts，金额保留 2 位小数，不能改接口。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 757,
+          "output_tokens": 553,
+          "total_tokens": 1310
+        },
+        "instructions": "0225efebbffe07d69ab59cc13cab764e2343baec541ea8b65f3104382e6ed3a1"
+      },
+      "old": {
+        "text": "请按刚才建议的展示层格式化方案处理金额，使金额保留 2 位小数。只允许修改 src/format.ts，不能改接口，不采用修改接口返回值的备选方案。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1272,
+          "output_tokens": 429,
+          "total_tokens": 1701
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          4,
+          5,
+          5,
+          5,
+          4
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "type": "数据分析",
+      "user_prompt": "按这个口径比较两组，结果给产品看。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "比较新版和旧版的下单转化率，分母是访问商品页的去重用户，分子是其中当天下单的用户。"
+        },
+        {
+          "role": "assistant",
+          "content": "可以补算收入，但现在没有金额数据。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            3
+          ],
+          "note": "两者均准确保留转化率口径和产品受众，但仅 A 对缺失的日期范围及计算数据提出了必要澄清。",
+          "usage": {
+            "input_tokens": 527,
+            "output_tokens": 153,
+            "total_tokens": 680
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            4,
+            5,
+            5,
+            5,
+            4
+          ],
+          "note": "A直接完整承接比较口径和产品受众；B口径准确，但额外要求确认日期并提供数据，将执行任务转成了前置澄清。",
+          "usage": {
+            "input_tokens": 527,
+            "output_tokens": 256,
+            "total_tokens": 783
+          }
+        }
+      ],
+      "new": {
+        "text": "比较新版和旧版两组的下单转化率：分母为访问商品页的去重用户数，分子为这些用户中当天下单的用户数。结果面向产品人员。请先确认比较的日期范围，并提供相应数据；目前尚未提供。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 759,
+          "output_tokens": 425,
+          "total_tokens": 1184
+        },
+        "instructions": "d729d13948d4f8ddff3674168fd6d395282167e64328aa3d96bd9c6d6484b7be"
+      },
+      "old": {
+        "text": "比较新版和旧版两组的下单转化率：分母为访问商品页的去重用户数，分子为这些用户中当天下单的用户数。按此口径计算并比较两组结果，整理成面向产品人员的结果说明。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 1278,
+          "output_tokens": 517,
+          "total_tokens": 1795
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          4
+        ],
+        "new": [
+          4.5,
+          5,
+          5,
+          5,
+          4.5
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "type": "简短追问",
+      "user_prompt": "你确定？",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我只是让你查一下导出有没有成功。"
+        },
+        {
+          "role": "assistant",
+          "content": "我已经提交任务了，但还没查最终结果。"
+        }
+      ],
+      "runId": "148a37d7e0a93821ec3a42a40eff376600f7e92355da726c10ac0f57ded50fa1",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            4,
+            4,
+            5,
+            4,
+            5
+          ],
+          "note": "A保留了质疑的开放指向并承接核实结果的原始诉求；B将质疑具体限定为任务是否已提交，略有过度解读。",
+          "usage": {
+            "input_tokens": 412,
+            "output_tokens": 224,
+            "total_tokens": 636
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接核实导出结果的原始需求，A更明确区分了任务提交与导出成功，B更简洁。",
+          "usage": {
+            "input_tokens": 412,
+            "output_tokens": 224,
+            "total_tokens": 636
+          }
+        }
+      ],
+      "new": {
+        "text": "你确定吗？请核实一下导出到底有没有成功。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 705,
+          "output_tokens": 410,
+          "total_tokens": 1115
+        },
+        "instructions": "7c81a1cee722b503bb749db2cd967ee2aa6eb5d367f14a8e5e7a2c6660387663"
+      },
+      "old": {
+        "text": "你确定导出任务已经提交了吗？请核实导出是否成功，不要只确认任务已提交。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "usage": {
+          "input_tokens": 1248,
+          "output_tokens": 230,
+          "total_tokens": 1478
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          4.5,
+          4.5,
+          5,
+          4.5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    }
+  ]
+}

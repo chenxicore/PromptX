@@ -1,6 +1,6 @@
 # PromptX for Windows and macOS
 
-The Windows installer and macOS disk image include PromptX Desktop and gateway 0.5.27.
+The Windows installer and macOS disk image include PromptX Desktop and gateway 0.5.28.
 
 PromptX rewrites confirmed user submissions **before the task model receives them**. Codex and Claude Code send requests through a local replacement gateway. Pi replaces interactive input in its extension.
 
@@ -83,13 +83,15 @@ History, host control replies, compaction summaries and tool continuations canno
 
 PromptX selects a reasoning setting for the rewrite call from the model ID and wire protocol. Known hybrid Claude, GLM, DeepSeek, Kimi and Qwen models can request disabled thinking on Anthropic Messages. Chat Completions uses the provider-specific switch or low effort. Responses uses low effort on supported GPT and o-series models and none on DeepSeek V4. Unknown combinations use the provider defaults. The task always keeps its own settings. Pi uses the same rules when the host exposes the payload callback.
 
-If the gateway receives HTTP 400 or 422 explicitly rejecting the extra field, it can retry the rewrite without that field within the same deadline. This consumes the single retry. Gateway audit entries include the chosen field, any compatibility retry, response headers timing, first body bytes, completion and validation when available. Timing diagnostics omit prompt text, headers and raw responses.
+If the gateway receives HTTP 400 or 422 explicitly rejecting the extra field, it can retry the rewrite without that field within the same deadline. This counts toward the three-call limit. Later attempts omit the rejected field. Gateway audit entries include the chosen field, any compatibility retry, response headers timing, first body bytes, completion and validation when available. Timing diagnostics omit prompt text, headers and raw responses.
 
 For an independent model, select **独立改写模型**, enter an approved endpoint, model and key, then choose **测试模型**. The test reports its strategy and model request duration. Save to apply the same editor to all connected clients. The editor receives the original prompt and bounded recent text, which may contain confidential data. It uses separate credentials. Only the task request carries the original client's tools and attachments.
 
-All three clients can retry an invalid rewrite once within the original time limit. If a historical reference is unsupported, the editor is asked to retain the original reference and avoid adding claims from history. The second result must pass the same checks. Pi records only the final outcome. Run `/reload` in an existing Pi session after updating the extension.
+For Codex, Claude Code and Pi, each rewrite workflow allows up to three editor calls within 40 seconds. A shorter configured timeout takes precedence on the gateway. Temporary service failures such as HTTP 502, 503 and 504 use brief backoff. Authentication errors stop immediately. Concurrent gateway requests for the same submission share one workflow. Only validated successes are cached. A later request after failure can start another workflow and incur additional charges.
 
-The local gateway also retries a temporary model error (HTTP 502, 503 or 504) within the same retry budget. If the model service rejects the rewrite with HTTP 401 or 403, PromptX reports the upstream status without retrying. Use an authorized rewrite model or turn off automatic optimization to send directly through your client.
+PromptX uses a small set of equivalent phrases and checks quantities, common file paths, command parameters and explicit restrictions. This mechanical check cannot prove semantic equivalence. Triple-backtick code blocks in the latest request are replaced with ordered placeholders for editing and restored locally before validation. The parser can repair a trailing comma or unescaped line break. If a check fails, the editor receives a shorter correction prompt with relevant omissions, followed by a minimal edit attempt when time permits. Every candidate must pass validation.
+
+After a confirmed rewrite fails, PromptX blocks delivery to the task model. The gateway returns HTTP 422 and Pi stops the submission. The message is **优化失败，消息未发送，请重试**. Check the local audit log for the failure code and attempt details. Run `/reload` in an existing Pi session after updating the extension.
 
 The rewrite call receives the original prompt and may be visible as a separate request in the company gateway's logs and scoring data. It uses the configured model and may incur an additional model charge and delay. PromptX does not hide that request. The task model receives the replaced prompt. Local audit records both versions so the change can be reviewed.
 

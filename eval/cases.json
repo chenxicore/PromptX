@@ -1,0 +1,293 @@
+[
+  {
+    "id": 1,
+    "type": "咨询",
+    "user_prompt": "能不能加个自动重试？先说说利弊。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "导出功能偶尔因为服务超时而失败。"
+      },
+      {
+        "role": "assistant",
+        "content": "我可以修改导出服务并部署。"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "type": "分析",
+    "user_prompt": "这个为什么慢，先分析一下。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "报表导出从周一开始变慢，先不要改代码。"
+      },
+      {
+        "role": "assistant",
+        "content": "日志里查询用了 2 秒，生成文件用了 18 秒。我猜是数据库慢，但还没验证。"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "type": "排查",
+    "user_prompt": "那这个怎么排查，别先定性。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "同一份订单，网页显示已付款，导出的表格仍是待付款。"
+      },
+      {
+        "role": "assistant",
+        "content": "目前还没有查日志，有可能是缓存。"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "type": "指代",
+    "user_prompt": "刚才那个按第二种写一个例子。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "解释一下怎么对订单列表去重，同一订单保留最新更新时间那条。"
+      },
+      {
+        "role": "assistant",
+        "content": "可以先排序再去重，也可以用 Map 按订单号比较更新时间。"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "type": "歧义",
+    "user_prompt": "把这个改一下。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "导入弹窗和导出弹窗的标题都不太合适。"
+      },
+      {
+        "role": "assistant",
+        "content": "可以分别修改这两个标题。"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "type": "继续",
+    "user_prompt": "继续。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "只分析重复扣款的原因，不要改代码。"
+      },
+      {
+        "role": "assistant",
+        "content": "已经梳理了支付回调流程。下一步核对同一订单的两次回调记录。之后可以考虑加幂等锁。"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "type": "授权",
+    "user_prompt": "行，就做前面那个，部署先别动。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "我想修好空文件导致导入崩溃的问题。"
+      },
+      {
+        "role": "assistant",
+        "content": "我建议先修复空文件处理，再部署到测试环境。"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "type": "纠正",
+    "user_prompt": "我说的是前者，给个方案就行。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "搜索页有筛选条件重置和滚动位置丢失两个问题。"
+      },
+      {
+        "role": "assistant",
+        "content": "我准备修复滚动位置丢失。"
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "type": "编码",
+    "user_prompt": "这个函数补一下，按上面说的。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "用 TypeScript 实现 groupOrders。输入订单数组，按客户编号分组，保留组内原始顺序，空数组返回空对象。"
+      },
+      {
+        "role": "assistant",
+        "content": "可以额外接入数据库持久化。"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "type": "调试",
+    "user_prompt": "看看怎么修，给出最小改动。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Windows 下导出中文文件名会乱码，macOS 正常。"
+      },
+      {
+        "role": "assistant",
+        "content": "文件内容本身是正常的，响应头还没检查。"
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "type": "架构",
+    "user_prompt": "按刚才的条件对比一下，给个建议。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "夜间批处理要在两小时内结束，平时负载很低。团队只有两个人维护。"
+      },
+      {
+        "role": "assistant",
+        "content": "候选方案是常驻队列消费者和定时启动的批处理容器。"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "type": "文档",
+    "user_prompt": "把刚才那个整理成通知，发我文案。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "面向仓库同事。周三下午暂停入库，出库照常，恢复时间待确认。"
+      },
+      {
+        "role": "assistant",
+        "content": "我可以代发邮件，也可以写一版公告。"
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "type": "多步骤",
+    "user_prompt": "把这两步都做了，验收就看之前说的那两条。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "修改导入模块，先校验表头，再处理数据行。缺列要列出缺少的列名，有错误时整批不能写入。"
+      },
+      {
+        "role": "assistant",
+        "content": "还可以顺便做一个管理后台。"
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "type": "话题切换",
+    "user_prompt": "顺便问下，HTTP 204 是什么意思？",
+    "messages": [
+      {
+        "role": "user",
+        "content": "上次让你改的是导入模块，只输出代码。"
+      },
+      {
+        "role": "assistant",
+        "content": "导入模块已更新。"
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "type": "简单",
+    "user_prompt": "把 hello 翻译成中文。",
+    "messages": []
+  },
+  {
+    "id": 16,
+    "type": "更正限制",
+    "user_prompt": "改成 20 秒，其他不动。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "导出请求超时 30 秒，最多重试 2 次。"
+      },
+      {
+        "role": "assistant",
+        "content": "刚才建议把超时改为 60 秒，重试改为 5 次。"
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "type": "分析与条件授权",
+    "user_prompt": "先查清楚，只有确认是这个原因才修。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "用户注销后菜单还显示旧昵称。"
+      },
+      {
+        "role": "assistant",
+        "content": "我怀疑是本地缓存没有清理，也可能是接口返回了旧数据。"
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "type": "边界",
+    "user_prompt": "这个就照刚才说的弄吧。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "只允许修改 src/format.ts，金额保留 2 位小数，不能改接口。"
+      },
+      {
+        "role": "assistant",
+        "content": "建议在展示层做格式化，另一个可选方案是修改接口返回值。"
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "type": "数据分析",
+    "user_prompt": "按这个口径比较两组，结果给产品看。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "比较新版和旧版的下单转化率，分母是访问商品页的去重用户，分子是其中当天下单的用户。"
+      },
+      {
+        "role": "assistant",
+        "content": "可以补算收入，但现在没有金额数据。"
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "type": "简短追问",
+    "user_prompt": "你确定？",
+    "messages": [
+      {
+        "role": "user",
+        "content": "我只是让你查一下导出有没有成功。"
+      },
+      {
+        "role": "assistant",
+        "content": "我已经提交任务了，但还没查最终结果。"
+      }
+    ]
+  }
+]

@@ -171,7 +171,7 @@ export async function optimize(input, config) {
     result = { optimized_prompt: String(current.user_prompt || current.prompt || ""), task_type: classifyTask(current.user_prompt || current.prompt || ""), should_ask: false, clarifying_questions: [], assumptions: [], changes: [], backend: "original_fallback", fallback: true, risk_flags: [...new Set([...(result.risk_flags || []), ...validation.flags])] };
   }
   result.validation = validation;
-  result.optimizer_version = "0.5.27";
+  result.optimizer_version = "0.5.28";
   for (const plugin of plugins) if (typeof plugin.afterOptimize === "function") result = await plugin.afterOptimize(result, current) || result;
   return result;
 }

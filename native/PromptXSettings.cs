@@ -15,7 +15,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-[assembly: AssemblyVersion("0.5.27.0")]
+[assembly: AssemblyVersion("0.5.28.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 [assembly: AssemblyProduct("PromptX")]
 [assembly: AssemblyTitle("PromptX")]

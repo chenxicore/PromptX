@@ -72,22 +72,26 @@ test("a submit signal authorizes only its matching user message, never a tool ta
   assert.equal(edits.length, 2);
 });
 
-test("a rejected rewrite stays blocked on transport retries until the next manual submit", async () => {
+test("concurrent failures share one rewrite, a later retry recomputes and caches only success", async () => {
   const { options, submit } = fixture();
   let calls = 0;
   options.rewrite = async () => {
     calls++;
-    return { fallback: true, fallback_reason: "numeric_constraint_lost" };
+    return calls === 1 ? { fallback: true, fallback_reason: "numeric_constraint_lost" }
+      : { optimized_prompt: "edited", validation: { valid: true } };
   };
   submit("continue");
-  for (let n = 0; n < 3; n++) {
-    await assert.rejects(replaceModelRequest({ messages }, options), { code: "numeric_constraint_lost" });
-  }
+  await Promise.all(Array.from({ length: 3 }, () =>
+    assert.rejects(replaceModelRequest({ messages }, options), { code: "numeric_constraint_lost" })));
   assert.equal((await replaceModelRequest({ messages: [...messages, tool] }, options)).changed, false);
   assert.equal(calls, 1);
-  submit("continue");
-  await assert.rejects(replaceModelRequest({ messages }, options), { code: "numeric_constraint_lost" });
+  for (let index = 0; index < 3; index++) {
+    assert.equal((await replaceModelRequest({ messages }, options)).body.messages.at(-1).content, "edited");
+  }
   assert.equal(calls, 2);
+  submit("continue");
+  await replaceModelRequest({ messages }, options);
+  assert.equal(calls, 3);
 });
 
 test("Claude matches a hook with inline reminders plus a separate request preamble", async () => {

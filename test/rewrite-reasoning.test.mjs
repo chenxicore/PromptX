@@ -63,7 +63,8 @@ test("compatibility retry keeps the same deadline, validates the result and neve
   const result = await rewriteGatewayInput({ user_prompt: "改成30秒" }, { baseUrl, protocol: "chat", model: "gpt-5" }, {
     timeoutMs: 5000, callModel: (descriptor, request, options) => callClientModel(descriptor, request, { ...options, fetch })
   });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
+  assert.equal(JSON.parse(calls[2].body).reasoning_effort, undefined);
   assert.equal(calls[0].signal, calls[1].signal);
   assert.equal(JSON.parse(calls[1].body).reasoning_effort, undefined);
   assert.equal(result.validation.valid, false);

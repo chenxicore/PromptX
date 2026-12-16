@@ -137,9 +137,29 @@ test("pi input transform invokes the real CLI and preserves images", async t => 
   assert.equal(original.thinking.type, "enabled");
   assert.equal(calls, 2);
   assert.equal(retried.text, "检查订单");
+
+  let attempts = 0;
+  const recovered = await handler({ text: "等 10 秒", source: "interactive" }, {
+    model: { id: "test" },
+    modelRegistry: { async complete(model, context) {
+      attempts++;
+      if (attempts === 1) return { stopReason: "error", errorMessage: "HTTP 503 temporary outage" };
+      if (attempts === 3) assert.deepEqual(JSON.parse(context.messages[0].content).keep, ["10秒"]);
+      const result = { optimized_prompt: attempts === 2 ? "请等待" : "请等待 10 秒", task_type: "执行",
+        context_bindings: [], preserved_constraints: [] };
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    } },
+    ui: { notify(message) { assert.fail(message); } }
+  });
+  assert.equal(attempts, 3);
+  assert.equal(recovered.text, "请等待 10 秒");
+  const audit = JSON.parse(fs.readFileSync(process.env.PROMPTX_AUDIT_PATH, "utf8").trim().split("\n").at(-1));
+  assert.equal(audit.result.diagnostics.attempts[0].error, "client_model_http_503");
+  assert.deepEqual(audit.result.diagnostics.attempts[1].flags, ["numeric_constraint_lost"]);
+  assert.doesNotMatch(JSON.stringify(audit), /temporary outage/);
 });
 
-test("Pi corrects unsupported workspace references once and logs only the final outcome", async t => {
+test("Pi retries unsupported workspace references and logs only the final outcome", async t => {
   const options = fixture(t);
   const variable = process.platform === "win32" ? "APPDATA" : "XDG_CONFIG_HOME";
   const audit = path.join(options.home, "pi.jsonl");
@@ -172,7 +192,7 @@ test("Pi corrects unsupported workspace references once and logs only the final 
         return { content: [{ type: "text", text: JSON.stringify(result) }] };
       } }
     });
-    assert.equal(calls, 2);
+    assert.equal(calls, succeeds ? 2 : 3);
     assert.equal(logs().length, succeeds ? 1 : 2);
     if (succeeds) {
       assert.equal(answer.text, "当前项目有什么用途？");
@@ -181,7 +201,8 @@ test("Pi corrects unsupported workspace references once and logs only the final 
     } else {
       assert.equal(answer.action, "handled");
       assert.equal(notices.length, 1);
-      assert.match(notices[0], /核实/);
+      assert.equal(notices[0], "优化失败，消息未发送，请重试");
+      assert.equal(logs()[1].result.diagnostics.attempts.length, 3);
       assert.equal(logs()[1].result.fallback_reason, "unsupported_context_binding");
     }
   }

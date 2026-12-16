@@ -92,7 +92,6 @@ export class ReplacementStore {
     this.turns = new Map();
     for (const [key, entry] of this.entries) if (entry.turnKey) this.turns.set(entry.turnKey, key);
     this.inflight = new Map();
-    this.recent = new Map();
     this.maxEntries = options.maxEntries || 1000;
     this.persist = options.persist || (() => {});
   }
@@ -101,8 +100,6 @@ export class ReplacementStore {
   async once(key, compute, turnKey) {
     if (this.entries.has(key)) return this.get(key);
     if (this.inflight.has(key)) return this.inflight.get(key);
-    const recent = this.recent.get(key);
-    if (recent && recent.expires > Date.now()) return recent.promise;
     const promise = (async () => {
       const result = await compute();
       if (result?.fallback || typeof result?.optimized_prompt !== "string" || result.validation?.valid !== true) {
@@ -125,10 +122,6 @@ export class ReplacementStore {
     this.inflight.set(key, promise);
     try { return await promise; } finally {
       this.inflight.delete(key);
-      // Host retries share the completed workflow, even if validation failed.
-      // A new submit event always gets its own key. Never persist failures.
-      this.recent.set(key, { promise, expires: Date.now() + 120000 });
-      if (this.recent.size > 256) this.recent.delete(this.recent.keys().next().value);
     }
   }
 }

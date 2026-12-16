@@ -1,3 +1,4 @@
+import { BLOCK_MESSAGE, MAX_CALLS, MIN_RETRY_TIME_MS, REWRITE_TIMEOUT_MS } from "./gateway-rewrite.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -99,7 +100,7 @@ async function completeUsingHost(ctx, request, signal, budget) {
   const context = { systemPrompt: request.system, messages: [{ role: "user", content: request.user, timestamp: Date.now() }] };
   if (!ctx.model) throw new Error("No selected model");
   const options = { signal };
-  const patch = request.rewriteOptions || {};
+  const patch = budget.compatible ? {} : request.rewriteOptions || {};
   const field = Object.keys(patch)[0];
   let applied = false;
   if (field) options.onPayload = payload => {
@@ -109,13 +110,14 @@ async function completeUsingHost(ctx, request, signal, budget) {
   };
   const send = async () => {
     budget.attempts++;
+    budget.timings.push({ call: budget.attempts });
     if (typeof ctx.modelRegistry.complete === "function") return ctx.modelRegistry.complete(ctx.model, context, options);
     let sdk;
     try { sdk = await import("@earendil-works/pi-ai"); } catch { sdk = await import("@mariozechner/pi-ai"); }
     const apiKey = await ctx.modelRegistry.getApiKey(ctx.model);
     return sdk.complete(ctx.model, context, { apiKey, ...options });
   };
-  const rejected = message => budget.attempts === 1 && applied && !signal.aborted && /(?:400|422)/.test(message) &&
+  const rejected = message => budget.attempts < ${MAX_CALLS} && budget.deadline - Date.now() >= ${MIN_RETRY_TIME_MS} && applied && !signal.aborted && /(?:400|422)/.test(message) &&
     String(message).includes(field) && /unsupported|not supported|unknown (?:field|parameter)|unrecognized|不支持/i.test(message);
   try {
     const response = await send();
@@ -123,30 +125,51 @@ async function completeUsingHost(ctx, request, signal, budget) {
   } catch (error) {
     if (!rejected(error.message)) throw error;
   }
+  budget.compatible = true;
+  budget.timings.at(-1).error = "unsupported_reasoning";
   delete options.onPayload;
   return send();
 }
 
 async function rewriteUsingHost(ctx, request, input) {
   const controller = new AbortController();
-  const deadline = Date.now() + 40000;
-  const timer = setTimeout(() => controller.abort(), 40000);
-  const budget = { attempts: 0 };
+  const deadline = Date.now() + ${REWRITE_TIMEOUT_MS};
+  let timer;
+  const expired = new Promise(resolve => {
+    timer = setTimeout(() => { controller.abort(); resolve(null); }, ${REWRITE_TIMEOUT_MS});
+  });
+  const budget = { attempts: 0, timings: [], deadline };
+  const finish = rewrite_failure => run("accept", { ...input, attempts: budget.attempts, timings: budget.timings, rewrite_failure });
   try {
-    for (;;) {
+    while (budget.attempts < ${MAX_CALLS}) {
+      if (deadline - Date.now() < ${MIN_RETRY_TIME_MS}) return finish("client_model_timeout");
       let response;
+      const start = Date.now();
       try {
-        response = await completeUsingHost(ctx, request, controller.signal, budget);
-      } catch { response = null; }
-      if (!response || controller.signal.aborted || ["error", "aborted"].includes(response.stopReason)) {
-        const rewrite_failure = controller.signal.aborted ? "client_model_timeout" : "client_model_request_failed";
-        return await run("accept", { ...input, attempts: budget.attempts, rewrite_failure });
+        response = await Promise.race([completeUsingHost(ctx, request, controller.signal, budget), expired]);
+      } catch (error) { response = { stopReason: "error", errorMessage: error.message }; }
+      const timing = budget.timings.at(-1);
+      if (timing) timing.elapsed_ms = Date.now() - start;
+      if (controller.signal.aborted || Date.now() >= deadline) return finish("client_model_timeout");
+      if (!response || ["error", "aborted"].includes(response.stopReason)) {
+        const message = String(response?.errorMessage || "");
+        const status = message.match(/\\b([45]\\d{2})\\b/)?.[1];
+        const reason = status ? "client_model_http_" + status : "client_model_request_failed";
+        if (timing) timing.error = reason;
+        const delay = 200 * budget.attempts;
+        const temporary = status ? ["502", "503", "504"].includes(status) : /ECONNRESET|ETIMEDOUT|fetch failed/i.test(message);
+        if (!timing || !temporary || response?.stopReason === "aborted" || budget.attempts >= ${MAX_CALLS} ||
+            deadline - Date.now() < delay + ${MIN_RETRY_TIME_MS}) return finish(reason);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
       }
       const raw = (response.content || []).filter(block => block.type === "text").map(block => block.text).join("");
-      const retry_allowed = budget.attempts === 1 && deadline - Date.now() > 1000;
-      const checked = await run("accept", { ...input, raw_rewrite: raw, attempts: budget.attempts, retry_allowed });
+      const retry_allowed = budget.attempts < ${MAX_CALLS} && deadline - Date.now() >= ${MIN_RETRY_TIME_MS};
+      const checked = await run("accept", { ...input, raw_rewrite: raw, attempts: budget.attempts, timings: budget.timings, retry_allowed });
       if (!checked.retrySystem || !retry_allowed) return checked;
-      request = { ...request, system: checked.retrySystem };
+      timing.flags = checked.flags;
+      input.requiredHistory = checked.requiredHistory;
+      request = { ...request, system: checked.retrySystem, user: checked.retryUser };
     }
   } finally { clearTimeout(timer); }
 }
@@ -156,7 +179,7 @@ export default function promptxAuto(pi) {
     if (event.source !== "interactive" || !event.text?.trim() || process.env.PROMPTX_INTERNAL === "1") return { action: "continue" };
     let settings;
     try { settings = await run("is-enabled", {}); if (!settings.enabled) return { action: "continue" }; }
-    catch { ctx.ui.notify?.("PromptX 无法读取设置，本次将使用原始输入。", "warning"); return { action: "continue" }; }
+    catch { ctx.ui.notify?.("${BLOCK_MESSAGE}", "error"); return { action: "handled" }; }
     const messages = (ctx.sessionManager?.getBranch() || []).filter(entry => entry.type === "message" && ["user", "assistant"].includes(entry.message?.role)).slice(-24).map(entry => ({ role: entry.message.role, content: typeof entry.message.content === "string" ? entry.message.content : (entry.message.content || []).filter(block => block.type === "text").map(block => block.text).join(String.fromCharCode(10)) }));
     const input = { user_prompt: event.text, messages, client: "pi", model: ctx.model?.id, api: ctx.model?.api };
     try {
@@ -168,7 +191,7 @@ export default function promptxAuto(pi) {
         ? await run("rewrite-custom", input, 45000)
         : await rewriteUsingHost(ctx, request, input);
       if (result.fallback || result.validation?.valid !== true) {
-        ctx.ui.notify?.(result.message || "PromptX 改写校验未通过，本次消息未发送。", "error");
+        ctx.ui.notify?.("${BLOCK_MESSAGE}", "error");
         return { action: "handled" };
       }
       let rendered = event.text;
@@ -183,7 +206,7 @@ export default function promptxAuto(pi) {
       }
       return { action: "transform", text: rendered, images: event.images };
     } catch {
-      ctx.ui.notify?.("PromptX 本地改写程序运行异常，消息未发送。请检查安装或重新加载 Pi 扩展。", "error");
+      ctx.ui.notify?.("${BLOCK_MESSAGE}", "error");
       return { action: "handled" };
     }
   });
@@ -223,7 +246,8 @@ export function upgradePiExtension(options = {}) {
   const header = text => text.split("\n").slice(0, 4).join("\n");
   if (header(current) !== header(next)) return false;
   const hash = createHash("sha256").update(current.split("\n").slice(4).join("\n")).digest("hex");
-  if (!["1f66b4584949d483fc914ff2738c8f0862b15403d66182e2cedcb629a69c284a",
+  if (!["3a9a0b6ee4cf50e46d9d0373f1cfba020fe1a9adcbc1c9689fe566e6c792ffa8",
+    "1f66b4584949d483fc914ff2738c8f0862b15403d66182e2cedcb629a69c284a",
     "328df07ac3beb1b03577a58886509b7540ba582fd0176202471f9603f16c7fee",
     "40bbc4a040ab07683826b5d631d9981aa1273827e7e8934f5092d3526d9ddc50"].includes(hash)) return false;
   writeBackedUp(file, next);

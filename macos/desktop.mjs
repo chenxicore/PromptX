@@ -4,7 +4,6 @@ import os from "node:os";
 import { gatewayHealth, gatewayStatePath, readGatewayState, startGateway, installGateway, uninstallGateway } from "../src/gateway-install.mjs";
 import { installAutomatic, uninstallAutomatic } from "../src/auto-install.mjs";
 import { historyFile } from "../src/recent-history.mjs";
-import { describeGatewayBlock } from "../src/gateway-rewrite.mjs";
 
 const label = "com.chenxicore.promptx.gateway";
 function loginItem() {
@@ -90,7 +89,7 @@ export async function desktop(input) {
       EADDRINUSE: "本机网关端口被占用，请关闭冲突的服务后重试。"
     };
     const reason = e.code || e.message;
-    return { error: messages[reason] || (/^client_model_/.test(reason) ? describeGatewayBlock(reason) :
+    return { error: messages[reason] || (/^client_model_/.test(reason) ? "改写模型测试失败，请检查模型配置和服务状态。" :
       "操作失败，请检查客户端配置、目录权限和本地服务状态。") };
   }
 }

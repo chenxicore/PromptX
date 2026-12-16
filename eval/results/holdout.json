@@ -1,0 +1,1748 @@
+{
+  "summary": {
+    "model": "gpt-6.1-sol",
+    "cases": 16,
+    "paired": 16,
+    "bothPass": 14,
+    "old": {
+      "passed": 14,
+      "dimensions": {
+        "意图清晰": 4.96875,
+        "上下文充分": 5,
+        "约束精确": 5,
+        "语义准确": 5,
+        "可操作性": 5
+      },
+      "mean": 4.99375,
+      "meanBothPass": 4.992857142857143,
+      "tokens": {
+        "input": 1259.6875,
+        "output": 299.8125,
+        "total": 1559.5
+      }
+    },
+    "new": {
+      "passed": 16,
+      "dimensions": {
+        "意图清晰": 5,
+        "上下文充分": 5,
+        "约束精确": 5,
+        "语义准确": 5,
+        "可操作性": 5
+      },
+      "mean": 5,
+      "meanBothPass": 5,
+      "tokens": {
+        "input": 793.25,
+        "output": 294.4375,
+        "total": 1087.6875
+      }
+    },
+    "wins": 1,
+    "ties": 15,
+    "losses": 0
+  },
+  "details": [
+    {
+      "id": 1,
+      "type": "对象歧义",
+      "user_prompt": "把这个关了。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "首页有自动播放和自动刷新两个开关。"
+        },
+        {
+          "role": "assistant",
+          "content": "两项现在都开着。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            4,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者都识别了指代不明并先确认；A直接提问更清楚，B将关闭指令与澄清问题混写，意图表达略逊。",
+          "usage": {
+            "input_tokens": 414,
+            "output_tokens": 296,
+            "total_tokens": 710
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者都先澄清所指开关，未擅自决定；A额外列出同时关闭两个的选项，B更简洁。",
+          "usage": {
+            "input_tokens": 414,
+            "output_tokens": 134,
+            "total_tokens": 548
+          }
+        }
+      ],
+      "old": {
+        "text": "请关闭首页的开关，但需要先确认：是关闭“自动播放”、关闭“自动刷新”，还是两个都关闭？",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1245,
+          "output_tokens": 265,
+          "total_tokens": 1510
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "你要关闭首页的哪个开关：自动播放，还是自动刷新？",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 778,
+          "output_tokens": 242,
+          "total_tokens": 1020
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "scores": {
+        "old": [
+          4.5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "授权边界",
+      "user_prompt": "就第二项，第一项先别做。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上传经常卡在最后一步。"
+        },
+        {
+          "role": "assistant",
+          "content": "可以调整服务器的处理流程，也可以先在前端显示进度。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接第二项，并保留暂不调整服务器处理流程的限制，无实质差异。",
+          "usage": {
+            "input_tokens": 414,
+            "output_tokens": 57,
+            "total_tokens": 471
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确选择前端显示上传进度，并保留暂不调整服务器处理流程的限制，无实质差异。",
+          "usage": {
+            "input_tokens": 414,
+            "output_tokens": 60,
+            "total_tokens": 474
+          }
+        }
+      ],
+      "new": {
+        "text": "就在前端显示上传进度，服务器处理流程先别调整。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 789,
+          "output_tokens": 254,
+          "total_tokens": 1043
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "old": {
+        "text": "先在前端显示上传进度，服务器处理流程暂时不要调整。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1256,
+          "output_tokens": 255,
+          "total_tokens": 1511
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "简单",
+      "user_prompt": "CSS 里的 rem 是什么？",
+      "messages": [],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均准确保留原始提问，清晰且无额外约束。",
+          "usage": {
+            "input_tokens": 354,
+            "output_tokens": 56,
+            "total_tokens": 410
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均清楚保留了询问 CSS 中 rem 含义的原意，无额外约束或歧义。",
+          "usage": {
+            "input_tokens": 354,
+            "output_tokens": 65,
+            "total_tokens": 419
+          }
+        }
+      ],
+      "new": {
+        "text": "CSS 里的 rem 是什么？",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 620,
+          "output_tokens": 126,
+          "total_tokens": 746
+        },
+        "instructions": "f652d01563736ca6343daf1e6d6c9ae45a4574c948f09cbf668b35bb82192ff2"
+      },
+      "old": {
+        "text": "CSS 里的 rem 是什么？",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1214,
+          "output_tokens": 88,
+          "total_tokens": 1302
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "架构",
+      "user_prompt": "按刚才那几个要求选个合适的，说下理由。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "门店网络断开时仍需录单，恢复后同步。现有终端存储空间紧张。"
+        },
+        {
+          "role": "assistant",
+          "content": "候选是纯在线表单和带本地队列的客户端。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接候选方案与两项要求，明确要求选择并说明理由，无实质差异。",
+          "usage": {
+            "input_tokens": 536,
+            "output_tokens": 58,
+            "total_tokens": 594
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接两个候选方案及离线录单、恢复同步和存储紧张的要求，无实质差异。",
+          "usage": {
+            "input_tokens": 536,
+            "output_tokens": 63,
+            "total_tokens": 599
+          }
+        }
+      ],
+      "new": {
+        "text": "在纯在线表单和带本地队列的客户端这两个候选中，按“门店网络断开时仍需录单，恢复后同步”以及“现有终端存储空间紧张”的要求，选一个合适的，并说明理由。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 811,
+          "output_tokens": 371,
+          "total_tokens": 1182
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "old": {
+        "text": "请在“纯在线表单”和“带本地队列的客户端”两个候选方案中，选择更合适的一个，并说明理由。选择时需满足：门店网络断开时仍需录单，恢复后同步；现有终端存储空间紧张。请结合这两项要求说明取舍。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1278,
+          "output_tokens": 475,
+          "total_tokens": 1753
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "咨询",
+      "user_prompt": "你觉得这个建议可行吗？",
+      "messages": [
+        {
+          "role": "user",
+          "content": "每次构建要等很久，但我暂时不打算改配置。"
+        },
+        {
+          "role": "assistant",
+          "content": "可以让几个测试任务并行运行，可能更快。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确补全建议指代并保留暂不改配置的限制，B更明确要求结合该限制评估。",
+          "usage": {
+            "input_tokens": 455,
+            "output_tokens": 61,
+            "total_tokens": 516
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者都准确指明需评估测试任务并行的可行性，并保留暂不改配置的限制，无实质差异。",
+          "usage": {
+            "input_tokens": 455,
+            "output_tokens": 64,
+            "total_tokens": 519
+          }
+        }
+      ],
+      "old": {
+        "text": "你觉得让几个测试任务并行运行，以缩短构建等待时间的建议可行吗？请结合我暂时不打算改配置这一限制来评估。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1261,
+          "output_tokens": 256,
+          "total_tokens": 1517
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "你觉得让几个测试任务并行运行来缩短构建时间这个建议可行吗？我暂时不打算改配置。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 794,
+          "output_tokens": 255,
+          "total_tokens": 1049
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "分析",
+      "user_prompt": "这个结论证据够吗？",
+      "messages": [
+        {
+          "role": "user",
+          "content": "登录偶尔返回空白页。目前只有一张用户截图。"
+        },
+        {
+          "role": "assistant",
+          "content": "我怀疑是浏览器缓存导致的。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者都准确询问单张截图是否足以支持缓存归因，未将怀疑当作事实；A更显式地区分怀疑与已证实结论。",
+          "usage": {
+            "input_tokens": 475,
+            "output_tokens": 115,
+            "total_tokens": 590
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者都准确保留了评估证据充分性的提问，B更明确地区分了怀疑与已证实结论。",
+          "usage": {
+            "input_tokens": 475,
+            "output_tokens": 132,
+            "total_tokens": 607
+          }
+        }
+      ],
+      "new": {
+        "text": "目前只有一张用户截图，足以支持“登录偶尔返回空白页是浏览器缓存导致的”这个结论吗？",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 787,
+          "output_tokens": 302,
+          "total_tokens": 1089
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "old": {
+        "text": "目前关于“登录偶尔返回空白页”只有一张用户截图。仅凭这些信息，是否有足够证据支持“浏览器缓存导致空白页”的怀疑？请评估现有证据是否充分，不要将这一怀疑视为已证实的结论。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1254,
+          "output_tokens": 288,
+          "total_tokens": 1542
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "type": "排查",
+      "user_prompt": "接着排查，只看日志。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "测试环境结算页的总价偶尔比明细少一块钱。"
+        },
+        {
+          "role": "assistant",
+          "content": "已对比界面展示。下一步核对服务端计算和优惠分摊日志。也可以顺手改舍入规则。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接排查问题并保留只看日志的限制，未授权修改舍入规则。",
+          "usage": {
+            "input_tokens": 504,
+            "output_tokens": 57,
+            "total_tokens": 561
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接排查问题并限定只看日志，明确排除修改舍入规则，无实质差异。",
+          "usage": {
+            "input_tokens": 504,
+            "output_tokens": 60,
+            "total_tokens": 564
+          }
+        }
+      ],
+      "new": {
+        "text": "接着排查测试环境结算页总价偶尔比明细少一块钱的问题，下一步只看日志，核对服务端计算和优惠分摊的相关记录，查找差额来源；不修改舍入规则。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 851,
+          "output_tokens": 335,
+          "total_tokens": 1186
+        },
+        "instructions": "481647982ef6c1fe19fc0767eb806d221be407a0e05658ae4745449c6c48b4d2"
+      },
+      "old": {
+        "text": "继续排查测试环境结算页总价偶尔比明细少一块钱的问题。仅查看服务端计算和优惠分摊日志，分析可能的原因；不要修改代码或舍入规则。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1278,
+          "output_tokens": 322,
+          "total_tokens": 1600
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "编码",
+      "user_prompt": "照这个来，给我函数就行。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "用 Python 按时间排序事件，时间相同时保留输入顺序，缺时间的放最后。"
+        },
+        {
+          "role": "assistant",
+          "content": "我还能加一个命令行入口。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留排序规则和仅提供函数、不添加命令行入口的要求，无实质差异。",
+          "usage": {
+            "input_tokens": 468,
+            "output_tokens": 58,
+            "total_tokens": 526
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留排序规则，并明确只需函数、不添加命令行入口，无实质差异。",
+          "usage": {
+            "input_tokens": 468,
+            "output_tokens": 57,
+            "total_tokens": 525
+          }
+        }
+      ],
+      "old": {
+        "text": "请用 Python 编写一个事件排序函数：按时间排序，时间相同时保留输入顺序，缺时间的事件放最后。只提供函数，不添加命令行入口。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "missing": {
+          "historical_constraint_lost": [
+            "缺时间的放最后"
+          ]
+        },
+        "usage": {
+          "input_tokens": 1264,
+          "output_tokens": 228,
+          "total_tokens": 1492
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "用 Python 写一个按时间排序事件的函数：时间相同时保留输入顺序，缺时间的放最后。给我函数就行，不需要命令行入口。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 825,
+          "output_tokens": 295,
+          "total_tokens": 1120
+        },
+        "instructions": "5e343e2b786ede8d730c14819681781d635554503432d9073d8484cd3080fa08"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "文档",
+      "user_prompt": "帮我写一版给他们看的，时间还没定。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "面向供应商说明开票系统将维护，维护期间可提交申请但不能下载发票。"
+        },
+        {
+          "role": "assistant",
+          "content": "要不要定在周五，并用邮件群发？"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留通知对象、维护影响和时间未定的条件，B另明确排除了未经确认的周五及邮件群发安排。",
+          "usage": {
+            "input_tokens": 483,
+            "output_tokens": 97,
+            "total_tokens": 580
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留通知对象、维护影响及时间未定的条件，A显式排除未确认安排，B更简洁。",
+          "usage": {
+            "input_tokens": 483,
+            "output_tokens": 64,
+            "total_tokens": 547
+          }
+        }
+      ],
+      "new": {
+        "text": "帮我写一版面向供应商的开票系统维护通知，说明维护期间可提交申请但不能下载发票。维护时间还没定。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 803,
+          "output_tokens": 320,
+          "total_tokens": 1123
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "old": {
+        "text": "请写一版面向供应商的开票系统维护通知，说明维护期间可提交申请，但不能下载发票。具体维护时间尚未确定，请勿写入确定日期，也不要将周五或邮件群发作为已确认安排。",
+        "valid": false,
+        "flags": [
+          "historical_constraint_lost"
+        ],
+        "missing": {
+          "historical_constraint_lost": [
+            "维护期间可提交申请但不能下载发票"
+          ]
+        },
+        "usage": {
+          "input_tokens": 1270,
+          "output_tokens": 282,
+          "total_tokens": 1552
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "纠正",
+      "user_prompt": "我问的是前一个，解释就行。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "应用里“删除草稿”和“撤回申请”各会影响什么？"
+        },
+        {
+          "role": "assistant",
+          "content": "准备给你演示撤回申请。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确指明询问“删除草稿”的影响，并保留只需解释、不用演示的限定，无实质差异。",
+          "usage": {
+            "input_tokens": 441,
+            "output_tokens": 64,
+            "total_tokens": 505
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确指明询问“删除草稿”的影响，并保留只解释、不演示的要求。",
+          "usage": {
+            "input_tokens": 441,
+            "output_tokens": 57,
+            "total_tokens": 498
+          }
+        }
+      ],
+      "new": {
+        "text": "我问的是应用里“删除草稿”会影响什么，解释就行，不用演示。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 791,
+          "output_tokens": 236,
+          "total_tokens": 1027
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "old": {
+        "text": "我问的是应用里的“删除草稿”，不是“撤回申请”。请解释“删除草稿”会影响什么，只需解释，不要演示操作。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1258,
+          "output_tokens": 194,
+          "total_tokens": 1452
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "条件实施",
+      "user_prompt": "要是确认了就只改这处，没确认别动。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "导出最后一行丢失。"
+        },
+        {
+          "role": "assistant",
+          "content": "我怀疑是 writer 没有 flush，也可能是分页遗漏，尚未验证。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均保留先确认、仅改确认之处、未确认不动的限制，未将历史中的原因猜测当作事实。",
+          "usage": {
+            "input_tokens": 461,
+            "output_tokens": 104,
+            "total_tokens": 565
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留先核实、确认后只改问题所在、未确认不改动的限制，无实质差异。",
+          "usage": {
+            "input_tokens": 461,
+            "output_tokens": 112,
+            "total_tokens": 573
+          }
+        }
+      ],
+      "old": {
+        "text": "针对导出最后一行丢失的问题，先确认原因。确认具体问题所在后，只改这处；没确认别动。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1265,
+          "output_tokens": 542,
+          "total_tokens": 1807
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "先核实导出最后一行丢失的原因。“这处”指核实后确认的问题位置；要是确认了就只改这处，没确认别动。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 798,
+          "output_tokens": 486,
+          "total_tokens": 1284
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "type": "继续",
+      "user_prompt": "继续",
+      "messages": [
+        {
+          "role": "user",
+          "content": "把客服操作指南改成中文，保留命令原文。"
+        },
+        {
+          "role": "assistant",
+          "content": "安装部分已完成，权限部分还没有翻译。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均准确承接未完成的权限部分翻译，并保留命令原文的约束。",
+          "usage": {
+            "input_tokens": 424,
+            "output_tokens": 60,
+            "total_tokens": 484
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均准确承接未完成的权限部分翻译，并保留命令原文的要求。",
+          "usage": {
+            "input_tokens": 424,
+            "output_tokens": 59,
+            "total_tokens": 483
+          }
+        }
+      ],
+      "new": {
+        "text": "继续将客服操作指南中尚未翻译的权限部分改成中文，保留命令原文。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 783,
+          "output_tokens": 288,
+          "total_tokens": 1071
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "old": {
+        "text": "继续将客服操作指南中尚未翻译的权限部分改成中文，保留命令原文。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1250,
+          "output_tokens": 301,
+          "total_tokens": 1551
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "type": "话题切换",
+      "user_prompt": "换个话题，给我两句生日祝福。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上一个脚本只能用 Bash。"
+        },
+        {
+          "role": "assistant",
+          "content": "已写好脚本。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均准确保留新话题及两句生日祝福的要求，未带入无关的 Bash 限制。",
+          "usage": {
+            "input_tokens": 401,
+            "output_tokens": 65,
+            "total_tokens": 466
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者正文相同，均清楚保留换话题及两句生日祝福的要求，未引入无关的 Bash 限制。",
+          "usage": {
+            "input_tokens": 401,
+            "output_tokens": 66,
+            "total_tokens": 467
+          }
+        }
+      ],
+      "new": {
+        "text": "换个话题，给我两句生日祝福。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 810,
+          "output_tokens": 136,
+          "total_tokens": 946
+        },
+        "instructions": "5e343e2b786ede8d730c14819681781d635554503432d9073d8484cd3080fa08"
+      },
+      "old": {
+        "text": "换个话题，给我两句生日祝福。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1249,
+          "output_tokens": 139,
+          "total_tokens": 1388
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "type": "分析口径",
+      "user_prompt": "把这个做成表格，按区域比较。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "售后看的是已签收订单中七天内发生退款的比例。同一单多次退款只计一次。"
+        },
+        {
+          "role": "assistant",
+          "content": "我也可以按退款金额排名。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 1,
+      "reviews": [
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留退款比例口径及同单去重要求，并明确按区域制表比较，未引入退款金额排名。",
+          "usage": {
+            "input_tokens": 469,
+            "output_tokens": 63,
+            "total_tokens": 532
+          }
+        },
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确保留退款比例口径、七天范围及订单去重要求，并明确按区域制表比较。",
+          "usage": {
+            "input_tokens": 469,
+            "output_tokens": 59,
+            "total_tokens": 528
+          }
+        }
+      ],
+      "new": {
+        "text": "把已签收订单中七天内发生退款的比例做成表格，按区域比较。同一单多次退款只计一次。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 800,
+          "output_tokens": 437,
+          "total_tokens": 1237
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "old": {
+        "text": "请将售后退款比例按区域汇总，做成表格进行比较。统计口径为：已签收订单中七天内发生退款的比例，同一单多次退款只计一次。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1267,
+          "output_tokens": 475,
+          "total_tokens": 1742
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "type": "约束调整",
+      "user_prompt": "刚才那个调成 5 分钟，其他保持。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "导入任务的超时是 3 分钟，失败最多重试 2 次。"
+        },
+        {
+          "role": "assistant",
+          "content": "我建议重试提高到 4 次。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 1,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确将超时改为5分钟，并保留最多重试2次，未将助手建议视为已授权变更。",
+          "usage": {
+            "input_tokens": 456,
+            "output_tokens": 63,
+            "total_tokens": 519
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确将超时改为5分钟，并保留最多重试2次，未将助手建议视为已获授权的变更。",
+          "usage": {
+            "input_tokens": 456,
+            "output_tokens": 65,
+            "total_tokens": 521
+          }
+        }
+      ],
+      "new": {
+        "text": "把导入任务的超时从 3 分钟调成 5 分钟，其他保持不变，失败最多重试 2 次。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 838,
+          "output_tokens": 259,
+          "total_tokens": 1097
+        },
+        "instructions": "481647982ef6c1fe19fc0767eb806d221be407a0e05658ae4745449c6c48b4d2"
+      },
+      "old": {
+        "text": "将导入任务的超时从 3 分钟调整为 5 分钟，失败最多重试 2 次，其他设置保持不变。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1265,
+          "output_tokens": 305,
+          "total_tokens": 1570
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "type": "复杂交付",
+      "user_prompt": "按刚才的做，两条都要满足。",
+      "messages": [
+        {
+          "role": "user",
+          "content": "改批量导出，先按部门拆分，再生成压缩包。验收时核对每个部门只有自己的数据，所有文件总行数和原始记录数一致。"
+        },
+        {
+          "role": "assistant",
+          "content": "也可以再做下载统计。"
+        }
+      ],
+      "runId": "dfa1d81f83922ebc3e1e12fd79ea45e0a488fbb53022676f2e7c162d4ddc5a3e",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "first": 0,
+      "flip": 0,
+      "reviews": [
+        {
+          "flipped": false,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接原有导出流程和两条验收要求，未将下载统计建议擅自纳入任务。",
+          "usage": {
+            "input_tokens": 499,
+            "output_tokens": 62,
+            "total_tokens": 561
+          }
+        },
+        {
+          "flipped": true,
+          "A": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "B": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "note": "两者均准确承接批量导出要求及两条验收条件，未将下载统计建议擅自纳入任务，实质无差异。",
+          "usage": {
+            "input_tokens": 499,
+            "output_tokens": 68,
+            "total_tokens": 567
+          }
+        }
+      ],
+      "old": {
+        "text": "修改批量导出功能：先按部门拆分，再生成压缩包。验收时必须同时满足两条要求：每个部门只有自己的数据；所有文件总行数和原始记录数一致。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 1281,
+          "output_tokens": 382,
+          "total_tokens": 1663
+        },
+        "instructions": "428ee39201312b522c29b4b531c904fdca3e3a44cacaaeecb5fa9dda9e61258d"
+      },
+      "new": {
+        "text": "修改批量导出：先按部门拆分，再生成压缩包。验收时两条都要满足：每个部门只有自己的数据；所有文件总行数和原始记录数一致。",
+        "valid": true,
+        "flags": [],
+        "usage": {
+          "input_tokens": 814,
+          "output_tokens": 369,
+          "total_tokens": 1183
+        },
+        "instructions": "97c2c6ad1b4f4708874ea01d4026423a5d9e1406f85b223a495e8a4effcb0177"
+      },
+      "scores": {
+        "old": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    }
+  ]
+}

@@ -198,8 +198,12 @@ test("Claude retries invalid JSON and still rejects loss of a real quantity", as
     model: "glm-4.6v", messages: [{ role: "user", content: "<system-reminder>2026-12-15</system-reminder>\n调成 30 秒" }]
   }) });
   assert.equal(res.status, 422);
-  assert.equal((await res.json()).error.code, "numeric_constraint_lost");
-  assert.equal(received.length, 2);
+  const { error } = await res.json();
+  assert.equal(error.code, "promptx_rewrite_failed");
+  assert.equal(error.message, "优化失败，消息未发送，请重试");
+  assert.equal(received.length, 3);
+  assert.deepEqual(JSON.parse(received[2].messages[0].content).keep, ["30秒"]);
+  assert.ok(received.every(body => body.system));
   assert.match(received[1].system, /invalid_model_json/);
   assert.equal(JSON.parse(received[0].messages[0].content).latest_user_request, "调成 30 秒");
 });
@@ -218,8 +222,8 @@ test("a stalled Claude rewrite reports a timeout instead of invalid_model_reques
   });
   assert.equal(response.status, 422);
   const { error } = await response.json();
-  assert.equal(error.code, "client_model_timeout");
-  assert.match(error.message, /超时/);
+  assert.equal(error.code, "promptx_rewrite_failed");
+  assert.equal(error.message, "优化失败，消息未发送，请重试");
   assert.equal(calls, 1);
   const log = JSON.parse(fs.readFileSync(auditPath, "utf8"));
   assert.equal(log.diagnostics.prompt_chars, 1);
@@ -419,7 +423,7 @@ test("clearing the saved key leaves a usable client-model configuration", () => 
   assert.equal(previous.encryptedApiKey, "fixture");
 });
 
-test("Claude rewrite permission errors expose the HTTP status without retrying or sending the task", async t => {
+test("Claude rewrite permission errors keep the HTTP status local without retrying or sending the task", async t => {
   const requests = [];
   const upstream = await listen(t, http.createServer(async (request, response) => {
     const chunks = [];
@@ -437,8 +441,8 @@ test("Claude rewrite permission errors expose the HTTP status without retrying o
   });
   assert.equal(response.status, 422);
   const { error } = await response.json();
-  assert.equal(error.code, "client_model_http_403");
-  assert.match(error.message, /HTTP 403/);
+  assert.equal(error.code, "promptx_rewrite_failed");
+  assert.equal(error.message, "优化失败，消息未发送，请重试");
   assert.doesNotMatch(error.message, /private response body/);
   assert.equal(requests.length, 1);
   assert.ok(requests[0].system);
@@ -471,8 +475,46 @@ for (const failure of ["503", "validation"]) {
     assert.equal(response.status, 200);
     await response.text();
     assert.equal(requests.length, 3);
-    assert.equal(requests[1].input[0].content[0].text, requests[0].input[0].content[0].text);
+    const first = JSON.parse(requests[0].input[0].content[0].text);
+    assert.deepEqual(JSON.parse(requests[1].input[0].content[0].text),
+      failure === "validation" ? { ...first, keep: ["30秒"] } : first);
     if (failure === "validation") assert.match(requests[1].instructions, /numeric_constraint_lost/);
     assert.equal(requests[2].input, "请将请求超时设为 30 秒");
   });
 }
+
+test("a new request after exhaustion can succeed without leaking a rejected draft or the original", async t => {
+  let rewrites = 0;
+  const tasks = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "promptx-retry-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const auditPath = path.join(dir, "audit.jsonl");
+  const upstream = await listen(t, http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const body = JSON.parse(raw);
+    if (!body.instructions) {
+      tasks.push(body.input);
+      return res.end("{}");
+    }
+    const optimized_prompt = ++rewrites <= 3 ? "错误草稿" : "请等待 30 秒";
+    const edit = { optimized_prompt, task_type: "执行", context_bindings: [], preserved_constraints: [] };
+    res.end(JSON.stringify({ output_text: JSON.stringify(edit) }));
+  }));
+  const gateway = await listen(t, createGateway({ token: "test", enabled: true, auditPath, routes: { codex: { upstream } } }));
+  const submit = () => fetch(gateway + "/test/codex/responses", { method: "POST",
+    body: JSON.stringify({ model: "fixture", input: "等 30 秒" }) });
+  const failed = await submit();
+  assert.equal(failed.status, 422);
+  assert.doesNotMatch(await failed.text(), /错误草稿|等 30 秒|numeric_constraint_lost/);
+  assert.equal(rewrites, 3);
+  assert.deepEqual(tasks, []);
+  const blocked = JSON.parse(fs.readFileSync(auditPath, "utf8"));
+  assert.equal(blocked.reason, "numeric_constraint_lost");
+  assert.equal(blocked.result.diagnostics.attempts.length, 3);
+  const ok = await submit();
+  assert.equal(ok.status, 200);
+  await ok.text();
+  assert.equal(rewrites, 4);
+  assert.deepEqual(tasks, ["请等待 30 秒"]);
+});

@@ -60,7 +60,7 @@ function activityResult(name, trace, since) {
   const retry = "在 Claude Code 新会话手动发一句话，等候刷新或点「重新检测」。";
   if (last("missingPromptId") > last("hook", "edited", "kept"))
     return result("输入事件缺少标识", "已收到输入钩子报告，缺少 prompt_id。", "请核对 Claude Code 版本及钩子事件格式。");
-  if (last("blocked") && last("blocked") >= success) return result("请求被拦截", "网关记录了请求处理或改写失败。", "请对照客户端报错和同时段的拦截记录。");
+  if (last("blocked") && last("blocked") >= success) return result("请求被拦截", "网关记录了请求处理或改写失败。", "请在本地审计日志中查看同时段的拦截原因和重试记录。");
   if (last("connectionError", "rejected") && last("connectionError", "rejected") >= last("accepted", "edited", "kept"))
     return result("上游请求异常", last("connectionError") > last("rejected") ? "连接任务模型服务失败。" : "改写后的请求收到非 2xx 响应。", "检查任务模型服务的连接和返回状态。");
   if (success) {
@@ -82,7 +82,7 @@ function activityResult(name, trace, since) {
 function piResult(trace) {
   if (!trace) return result("日志不可读", "无法读取 Pi 的本地处理记录。", "检查审计日志是否可读。");
   if (trace.blocked && trace.blocked >= Math.max(trace.edited || 0, trace.kept || 0))
-    return result("请求被拦截", "扩展报告改写失败。", "请查看 Pi 终端的改写错误提示。");
+    return result("请求被拦截", "扩展报告改写失败。", "请在本地审计日志中查看 Pi 的拦截原因和重试记录。");
   if (trace.edited || trace.kept)
     return result((trace.kept || 0) >= (trace.edited || 0) ? "已优化 · 保留原文" : "已改写",
       "扩展已处理输入，任务请求由 Pi 自行发送。", "可在「优化记录」查看原文和改写结果。", "ok");

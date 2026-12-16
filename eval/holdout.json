@@ -1,0 +1,233 @@
+[
+  {
+    "id": 1,
+    "type": "对象歧义",
+    "user_prompt": "把这个关了。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "首页有自动播放和自动刷新两个开关。"
+      },
+      {
+        "role": "assistant",
+        "content": "两项现在都开着。"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "type": "授权边界",
+    "user_prompt": "就第二项，第一项先别做。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "上传经常卡在最后一步。"
+      },
+      {
+        "role": "assistant",
+        "content": "可以调整服务器的处理流程，也可以先在前端显示进度。"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "type": "简单",
+    "user_prompt": "CSS 里的 rem 是什么？",
+    "messages": []
+  },
+  {
+    "id": 4,
+    "type": "架构",
+    "user_prompt": "按刚才那几个要求选个合适的，说下理由。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "门店网络断开时仍需录单，恢复后同步。现有终端存储空间紧张。"
+      },
+      {
+        "role": "assistant",
+        "content": "候选是纯在线表单和带本地队列的客户端。"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "type": "咨询",
+    "user_prompt": "你觉得这个建议可行吗？",
+    "messages": [
+      {
+        "role": "user",
+        "content": "每次构建要等很久，但我暂时不打算改配置。"
+      },
+      {
+        "role": "assistant",
+        "content": "可以让几个测试任务并行运行，可能更快。"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "type": "分析",
+    "user_prompt": "这个结论证据够吗？",
+    "messages": [
+      {
+        "role": "user",
+        "content": "登录偶尔返回空白页。目前只有一张用户截图。"
+      },
+      {
+        "role": "assistant",
+        "content": "我怀疑是浏览器缓存导致的。"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "type": "排查",
+    "user_prompt": "接着排查，只看日志。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "测试环境结算页的总价偶尔比明细少一块钱。"
+      },
+      {
+        "role": "assistant",
+        "content": "已对比界面展示。下一步核对服务端计算和优惠分摊日志。也可以顺手改舍入规则。"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "type": "编码",
+    "user_prompt": "照这个来，给我函数就行。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "用 Python 按时间排序事件，时间相同时保留输入顺序，缺时间的放最后。"
+      },
+      {
+        "role": "assistant",
+        "content": "我还能加一个命令行入口。"
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "type": "文档",
+    "user_prompt": "帮我写一版给他们看的，时间还没定。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "面向供应商说明开票系统将维护，维护期间可提交申请但不能下载发票。"
+      },
+      {
+        "role": "assistant",
+        "content": "要不要定在周五，并用邮件群发？"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "type": "纠正",
+    "user_prompt": "我问的是前一个，解释就行。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "应用里“删除草稿”和“撤回申请”各会影响什么？"
+      },
+      {
+        "role": "assistant",
+        "content": "准备给你演示撤回申请。"
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "type": "条件实施",
+    "user_prompt": "要是确认了就只改这处，没确认别动。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "导出最后一行丢失。"
+      },
+      {
+        "role": "assistant",
+        "content": "我怀疑是 writer 没有 flush，也可能是分页遗漏，尚未验证。"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "type": "继续",
+    "user_prompt": "继续",
+    "messages": [
+      {
+        "role": "user",
+        "content": "把客服操作指南改成中文，保留命令原文。"
+      },
+      {
+        "role": "assistant",
+        "content": "安装部分已完成，权限部分还没有翻译。"
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "type": "话题切换",
+    "user_prompt": "换个话题，给我两句生日祝福。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "上一个脚本只能用 Bash。"
+      },
+      {
+        "role": "assistant",
+        "content": "已写好脚本。"
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "type": "分析口径",
+    "user_prompt": "把这个做成表格，按区域比较。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "售后看的是已签收订单中七天内发生退款的比例。同一单多次退款只计一次。"
+      },
+      {
+        "role": "assistant",
+        "content": "我也可以按退款金额排名。"
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "type": "约束调整",
+    "user_prompt": "刚才那个调成 5 分钟，其他保持。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "导入任务的超时是 3 分钟，失败最多重试 2 次。"
+      },
+      {
+        "role": "assistant",
+        "content": "我建议重试提高到 4 次。"
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "type": "复杂交付",
+    "user_prompt": "按刚才的做，两条都要满足。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "改批量导出，先按部门拆分，再生成压缩包。验收时核对每个部门只有自己的数据，所有文件总行数和原始记录数一致。"
+      },
+      {
+        "role": "assistant",
+        "content": "也可以再做下载统计。"
+      }
+    ]
+  }
+]

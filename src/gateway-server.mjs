@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { callClientModel } from "./client-model.mjs";
 import { prepareRewrite, acceptRewrite } from "./rewrite-policy.mjs";
-import { describeGatewayBlock, rewriteGatewayInput } from "./gateway-rewrite.mjs";
+import { BLOCK_MESSAGE, rewriteGatewayInput } from "./gateway-rewrite.mjs";
 import { digest, ReplacementStore, replaceModelRequest } from "./request-replacement.mjs";
 import { writeAudit } from "./audit.mjs";
 import { refreshHistory } from "./recent-history.mjs";
@@ -18,7 +18,7 @@ import { clientEnabled, clientPreferences, piDetected } from "./client-switches.
 import { SubmissionEvents, submissionContext } from "./submission-events.mjs";
 
 const HOP_HEADERS = new Set(["host", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"]);
-export const GATEWAY_VERSION = "0.5.27";
+export const GATEWAY_VERSION = "0.5.28";
 function cleanHeaders(headers, changed = false) {
   const connectionTokens = String(headers.connection || "").toLowerCase().split(",").map(token => token.trim());
   return Object.fromEntries(Object.entries(headers).filter(([key]) => !HOP_HEADERS.has(key.toLowerCase()) && !connectionTokens.includes(key.toLowerCase()) &&
@@ -247,7 +247,7 @@ export function createGateway(state, dependencies = {}) {
       const reason = typeof error.code === "string" && /^[a-z0-9_]+$/.test(error.code) ? error.code : "invalid_model_request";
       writeAudit(config, { type: "gateway_blocked", client: routeId, request_id: requestId, delivery: "blocked", reason,
         elapsed_ms: Date.now() - startedAt, result: error.result, diagnostics: error.diagnostics });
-      return send(response, 422, { error: { type: "promptx_rewrite_failed", code: reason, message: describeGatewayBlock(reason), request_id: requestId } });
+      return send(response, 422, { error: { type: "promptx_rewrite_failed", code: "promptx_rewrite_failed", message: BLOCK_MESSAGE, request_id: requestId } });
     }
     const target = joinUpstream(route.upstream, suffix, url.searchParams);
     const headers = cleanHeaders(request.headers, Boolean(replacement?.changed));

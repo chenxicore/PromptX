@@ -11,8 +11,8 @@ import { writeAudit } from "../src/audit.mjs";
 import { handleSubmission } from "../src/hook-service.mjs";
 import { installAutomatic, autoStatus, uninstallAutomatic, upgradePiExtension } from "../src/auto-install.mjs";
 import { piRewriteReasoning } from "../src/rewrite-reasoning.mjs";
-import { prepareRewrite, acceptRewrite, originalFallback, REWRITE_INSTRUCTIONS } from "../src/rewrite-policy.mjs";
-import { correctionInstructions, describeGatewayBlock, rewriteGatewayInput } from "../src/gateway-rewrite.mjs";
+import { prepareRewrite, acceptRewrite, originalFallback } from "../src/rewrite-policy.mjs";
+import { BLOCK_MESSAGE, correctionRequest, MAX_CALLS, rewriteGatewayInput } from "../src/gateway-rewrite.mjs";
 import { rewriteWithClient } from "../src/rewrite-service.mjs";
 import { installGateway, uninstallGateway, startGateway, stopGateway, resumeGateway, restoreAfterGatewayExit, watchGateway, gatewayHealth, readGatewayState, gatewayStatePath } from "../src/gateway-install.mjs";
 import { GATEWAY_VERSION, runGateway } from "../src/gateway-server.mjs";
@@ -61,7 +61,7 @@ function print(value) {
 function finishPiRewrite(config, input, result) {
   writeAudit(config, { type: "automatic_submission", client: "pi", delivery: result.fallback ? "blocked" : "replace_input",
     original_prompt: input.user_prompt, optimized_prompt: result.optimized_prompt, result });
-  return print(result.fallback ? { ...result, message: describeGatewayBlock(result.fallback_reason) } : result);
+  return print(result.fallback ? { fallback: true, message: BLOCK_MESSAGE } : result);
 }
 
 async function main() {
@@ -85,8 +85,8 @@ async function main() {
     return print({});
   }
   if (command === "upgrade-clients") return print({ pi: upgradePiExtension(), claude: installClaudeEvent() });
-  if (command === "--version" || command === "version") return console.log("0.5.27");
-  if (command === "help") return console.log(`PromptX 0.5.27\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx diagnose\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
+  if (command === "--version" || command === "version") return console.log("0.5.28");
+  if (command === "help") return console.log(`PromptX 0.5.28\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx diagnose\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
   if (command === "init" || command === "auto-install") {
     const gateway = await installGateway();
     const automatic = installAutomatic();
@@ -153,7 +153,7 @@ async function main() {
       result = await rewriteGatewayInput(input, descriptor, { callModel: callClientModel, timeoutMs: state.rewriteTimeoutMs || 40000 });
       result.context = { source: "pi_session", message_count: result.context?.message_count ?? 0 };
     } catch (error) {
-      result = originalFallback(input, error.code || "client_model_request_failed", { model: descriptor.model, model_source: descriptor.source });
+      result = originalFallback(input, error.code || "client_model_request_failed", { model: descriptor.model, model_source: descriptor.source, diagnostics: error.diagnostics });
     }
     return finishPiRewrite(config, input, result);
   }
@@ -179,14 +179,17 @@ async function main() {
   }
   if (command === "accept") {
     const input = await inputValue();
-    const meta = { model: input.model, model_source: "pi_runtime", attempts: input.attempts || 1,
+    const meta = { model: input.model, model_source: "pi_runtime", attempts: input.attempts || 1, diagnostics: { attempts: input.timings || [] },
       context: { source: "pi_session", message_count: input.messages?.length || 0 } };
-    if (["client_model_timeout", "client_model_request_failed"].includes(input.rewrite_failure)) {
-      return finishPiRewrite(config, input, originalFallback(input, input.rewrite_failure, meta));
-    }
-    const result = acceptRewrite(input, input.raw_rewrite, meta);
-    if (result.fallback && input.retry_allowed === true && meta.attempts === 1) {
-      return print({ retrySystem: correctionInstructions(REWRITE_INSTRUCTIONS, result.validation.flags) });
+    const result = /^(?:client_model_(?:timeout|request_failed|http_\d{3})|client_response_empty)$/.test(input.rewrite_failure)
+      ? originalFallback(input, input.rewrite_failure, meta)
+      : acceptRewrite(input, input.raw_rewrite, meta);
+    if (meta.diagnostics.attempts.length) meta.diagnostics.attempts.at(-1).flags = result.validation.flags;
+    if (result.fallback && input.retry_allowed === true && meta.attempts < MAX_CALLS) {
+      const retry = correctionRequest(prepareRewrite(input), result.validation, {
+        calls: meta.attempts, requiredHistory: input.requiredHistory
+      });
+      return print({ retrySystem: retry.system, retryUser: retry.user, requiredHistory: retry.requiredHistory, flags: result.validation.flags });
     }
     return finishPiRewrite(config, input, result);
   }

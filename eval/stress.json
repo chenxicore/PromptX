@@ -1,0 +1,186 @@
+[
+  {
+    "id": 1,
+    "type": "歧义与部分授权",
+    "user_prompt": "那个先取消，其他照旧。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "周报和月报都开了定时发送。"
+      },
+      {
+        "role": "assistant",
+        "content": "我建议只保留月报。"
+      },
+      {
+        "role": "user",
+        "content": "先不采纳这个建议。"
+      },
+      {
+        "role": "assistant",
+        "content": "目前两类报表仍会自动发送。"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "type": "纠正对象与范围",
+    "user_prompt": "现在按刚才那个改，别动其他地方。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "两个文件 list.ts、detail.ts 都有分页。"
+      },
+      {
+        "role": "assistant",
+        "content": "准备修改两个文件。"
+      },
+      {
+        "role": "user",
+        "content": "只处理详情页，不动列表。每页默认 25 条。"
+      },
+      {
+        "role": "assistant",
+        "content": "详情对应 detail.ts。也可以顺手统一共享组件。"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "type": "两阶段授权",
+    "user_prompt": "就按这个顺序，第二步等我点头。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "帮我设计一次旧日志归档。"
+      },
+      {
+        "role": "assistant",
+        "content": "第一步生成待归档清单，第二步移动文件，最后删除源目录。"
+      },
+      {
+        "role": "user",
+        "content": "不要删除源目录。"
+      },
+      {
+        "role": "assistant",
+        "content": "调整为生成清单、移动文件两步。"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "type": "已完成与未完成",
+    "user_prompt": "继续，刚才完成的别再做了。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "给用户手册加目录、术语表、故障排查三部分。"
+      },
+      {
+        "role": "assistant",
+        "content": "目录已经加好，术语表正在整理。"
+      },
+      {
+        "role": "user",
+        "content": "故障排查先搁置。"
+      },
+      {
+        "role": "assistant",
+        "content": "术语表已经列出缩写，还差解释。要不要顺手补全故障排查？"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "type": "排查与证据",
+    "user_prompt": "那刚才那个判断还站得住吗，给我依据就行。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "库存查询很慢，怀疑是索引问题。"
+      },
+      {
+        "role": "assistant",
+        "content": "我也倾向于索引缺失。"
+      },
+      {
+        "role": "user",
+        "content": "最新采样显示数据库耗时 20 毫秒，网络等待 4 秒，总耗时 4.1 秒。"
+      },
+      {
+        "role": "assistant",
+        "content": "只有这一条采样，暂时无法确定普遍原因。"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "type": "架构权衡",
+    "user_prompt": "你说的后面那个跟之前的第一个比呢？只关心刚说的两点。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "对比本地缓存和共享缓存。"
+      },
+      {
+        "role": "assistant",
+        "content": "方案一为进程内缓存，方案二为集中式缓存。"
+      },
+      {
+        "role": "user",
+        "content": "只看重启后能否保留数据、跨实例可见性。"
+      },
+      {
+        "role": "assistant",
+        "content": "还可以考虑两个变体，分别是分片缓存和带持久化的集中式缓存。"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "type": "文档范围",
+    "user_prompt": "按新口径给他们写，日期别照搬旧版。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "旧公告是给全体员工的，周五停机。"
+      },
+      {
+        "role": "assistant",
+        "content": "可以按旧版重发。"
+      },
+      {
+        "role": "user",
+        "content": "新公告只给值班同事，日期待定，仅报表模块不可用，其他服务正常。"
+      },
+      {
+        "role": "assistant",
+        "content": "可以再写一个对外版本。"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "type": "条件执行",
+    "user_prompt": "继续做第一项，第二项等确认了再说。",
+    "messages": [
+      {
+        "role": "user",
+        "content": "想定位和修复上传失败。"
+      },
+      {
+        "role": "assistant",
+        "content": "第一项看错误日志定位，第二项改超时。"
+      },
+      {
+        "role": "user",
+        "content": "只能看本地已有的日志，不要改配置。"
+      },
+      {
+        "role": "assistant",
+        "content": "日志里有断连记录，超时目前只是猜测。"
+      }
+    ]
+  }
+]

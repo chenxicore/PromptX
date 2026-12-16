@@ -108,7 +108,11 @@ export async function callClientModel(descriptor, request, options = {}) {
   const timer = setTimeout(() => controller.abort(), budget);
   try {
     const prepared = modelRequest(descriptor, request);
-    const field = Object.keys(rewriteReasoning(descriptor))[0];
+    let field = Object.keys(rewriteReasoning(descriptor))[0];
+    if (options.omitReasoning && field) {
+      delete prepared.body[field];
+      field = undefined;
+    }
     const send = () => fetchRequest(prepared.url, { method: "POST", headers: prepared.headers, body: JSON.stringify(prepared.body), signal: controller.signal, redirect: "error" });
     timing.reasoning_field = field || "default";
     let response = await send();
