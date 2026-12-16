@@ -16,7 +16,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-[assembly: AssemblyVersion("0.5.23.0")]
+[assembly: AssemblyVersion("0.5.26.0")]
 [assembly: AssemblyProduct("PromptX")]
 [assembly: AssemblyTitle("PromptX 安装程序")]
 

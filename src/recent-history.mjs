@@ -21,10 +21,10 @@ export function isSubmission(event) {
 }
 
 // Split on bytes so a UTF-8 character crossing a chunk boundary stays intact.
-function* reverseLines(fd, length) {
+function* reverseLines(fd, length, floor = 0) {
   let fragments = [];
-  while (length > 0) {
-    const size = Math.min(CHUNK, length);
+  while (length > floor) {
+    const size = Math.min(CHUNK, length - floor);
     length -= size;
     const buffer = Buffer.alloc(size);
     if (fs.readSync(fd, buffer, 0, size, length) !== size) throw new Error("audit_changed");
@@ -38,7 +38,35 @@ function* reverseLines(fd, length) {
     }
     fragments.push(buffer.subarray(0, end));
   }
-  yield Buffer.concat(fragments.reverse()).toString("utf8").replace(/^\uFEFF/, "");
+  if (!floor) yield Buffer.concat(fragments.reverse()).toString("utf8").replace(/^\uFEFF/, "");
+}
+
+// Pi edits inside its extension. Only return timestamps for completed attempts.
+export function recentPiActivity(file, since, now) {
+  if (!file) return {};
+  let fd;
+  try {
+    fd = fs.openSync(file, "r");
+    const size = fs.fstatSync(fd).size;
+    const trace = {};
+    for (const line of reverseLines(fd, size, Math.max(0, size - 1024 * 1024))) {
+      if (!line.trim()) continue;
+      let row;
+      try { row = JSON.parse(line); } catch { continue; }
+      const at = Date.parse(row?.timestamp);
+      if (!Number.isFinite(at) || at > now || at < since) continue;
+      if (row.client !== "pi" || row.type !== "automatic_submission") continue;
+      const key = row.delivery === "blocked" ? "blocked" :
+        row.delivery === "replace_input" && isSubmission(row)
+          ? (row.original_prompt === row.optimized_prompt ? "kept" : "edited") : null;
+      if (key) trace[key] = Math.max(trace[key] || 0, at);
+    }
+    return trace;
+  } catch (error) {
+    return error.code === "ENOENT" ? {} : null;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
 }
 
 function reviewSummary(result) {

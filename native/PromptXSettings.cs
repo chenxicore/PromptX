@@ -15,7 +15,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-[assembly: AssemblyVersion("0.5.23.0")]
+[assembly: AssemblyVersion("0.5.26.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 [assembly: AssemblyProduct("PromptX")]
 [assembly: AssemblyTitle("PromptX")]
@@ -150,6 +150,34 @@ internal static class PromptXSettings
         Find<Button>("Service").Click += async (s,e) => await Connect();
         Find<Button>("Save").Click += async (s,e) => await Submit(false);
         Find<Button>("Test").Click += async (s,e) => await Submit(true);
+        BuildDiagnosisGrid();
+        diagnosisTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        diagnosisTimer.Tick += async (s,e) => {
+            if (Find<CheckBox>("DiagLive").IsChecked == true && window.WindowState != WindowState.Minimized)
+                await Diagnose(true, true);
+        };
+        window.Closed += (s,e) => { diagnosisRun++; diagnosisTimer.Stop(); };
+        Find<Button>("Diagnose").Click += async (s,e) => await Diagnose(false);
+        Find<Button>("DiagRetry").Click += async (s,e) => await Diagnose(true);
+        Find<Button>("DiagClose").Click += (s,e) => CloseDiagnosis();
+        Find<Border>("DiagBackdrop").MouseLeftButtonDown += (s,e) => { e.Handled = true; CloseDiagnosis(); };
+        Find<Button>("DiagCopy").Click += (s,e) => {
+            try { Clipboard.SetText(diagnosticText); Find<Button>("DiagCopy").Content = "已复制"; }
+            catch { Find<Button>("DiagCopy").Content = "复制失败，请重试"; }
+        };
+        Find<Button>("TestClose").Click += (s,e) => CloseTestResult();
+        Find<Button>("TestDone").Click += (s,e) => CloseTestResult();
+        Find<Border>("TestBackdrop").MouseLeftButtonDown += (s,e) => { e.Handled = true; CloseTestResult(); };
+        window.PreviewKeyDown += (s,e) => {
+            if (e.Key == System.Windows.Input.Key.Escape && Find<Grid>("Diagnosis").IsVisible) {
+                e.Handled = true;
+                CloseDiagnosis();
+            }
+            if (e.Key == System.Windows.Input.Key.Escape && Find<Grid>("TestOverlay").IsVisible) {
+                e.Handled = true;
+                CloseTestResult();
+            }
+        };
         Find<Button>("Refresh").Click += (s,e) => LoadHistory();
         Label("Version").Text = "当前版本  v" + DesktopInstall.VersionText;
         Label("Version").ToolTip = AppDomain.CurrentDomain.BaseDirectory;
@@ -221,8 +249,8 @@ internal static class PromptXSettings
     private static void Hint() {
         Key.IsEnabled = Clear.IsChecked != true;
         Visible("KeyHint", Key.Password.Length == 0);
-        Label("KeyHint").Text = !Key.IsEnabled ? "保存后切换回复用客户端模型" : savedKey ? "已加密保存，留空保留原密钥" : "输入 API Key";
-        Find<Button>("Test").IsEnabled = ready && !busy && Key.IsEnabled;
+        Label("KeyHint").Text = Clear.IsChecked == true ? "保存后切换回复用客户端模型" : savedKey ? "已加密保存，留空保留原密钥" : "输入 API Key";
+        Find<Button>("Test").IsEnabled = ready && !busy && Clear.IsChecked != true;
     }
     private static void Mode() {
         ClearFieldErrors();
@@ -242,6 +270,7 @@ internal static class PromptXSettings
         foreach(string name in new string[] { "Enabled", "ModelPanel", "Fields", "Save" })
             Find<UIElement>(name).IsEnabled = ready && !busy;
         Find<Button>("Service").IsEnabled = !busy;
+        Find<Button>("Diagnose").IsEnabled = !busy;
         Find<Button>("Update").IsEnabled = Find<Button>("Uninstall").IsEnabled = !busy;
         Find<Button>("RepairLinks").IsEnabled = !busy;
         foreach (string name in ClientNames)
@@ -340,6 +369,182 @@ internal static class PromptXSettings
         } catch(Exception error) { Note(SafeMessage(error, "切换自动优化失败，请重试。"),true); }
         finally { DisplaySwitch(); SetBusy(false); }
     }
+    private static int diagnosisRun;
+    private static DispatcherTimer diagnosisTimer;
+    private static int diagnosisCount;
+    private static string diagnosisClient;
+    private static Dictionary<string,string> lastDiagnosis;
+    private static readonly string[] Stages = { "Setup", "Request", "Input", "Rewrite", "Response", "At" };
+    private static readonly string[] StageNames = { "接入配置", "网关请求", "主动输入", "改写结果", "任务响应", "最近活动" };
+    private static readonly Dictionary<string,TextBlock> cells = new Dictionary<string,TextBlock>();
+    private static readonly Dictionary<string,Button> headers = new Dictionary<string,Button>();
+    private static string ClientTitle(string name) {
+        return name == "pi" ? "Pi" : name == "codex" ? "Codex" : "Claude Code";
+    }
+    private static void BuildDiagnosisGrid() {
+        var grid = Find<Grid>("DiagGrid");
+        for (int i = 0; i < ClientNames.Length; i++) {
+            string name = ClientNames[i];
+            var icon = (Border)Find<StackPanel>("App" + i).Children[0];
+            var title = new StackPanel { Orientation = Orientation.Horizontal };
+            title.Children.Add(new Border { Width = 21, Height = 21, Background = new VisualBrush(icon) });
+            title.Children.Add(new TextBlock { Text = ClientTitle(name), Style = null, FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(7,0,0,0), VerticalAlignment = VerticalAlignment.Center });
+            var button = new Button { Content = title, Padding = new Thickness(0), Margin = new Thickness(3,0,3,4),
+                ToolTip = "查看 " + ClientTitle(name) + " 的检测详情" };
+            System.Windows.Automation.AutomationProperties.SetName(button, ClientTitle(name));
+            button.Click += (s,e) => SelectDiagnosis(name);
+            Grid.SetColumn(button, i+1);
+            grid.Children.Add(button);
+            headers[name] = button;
+            for (int j = 0; j < Stages.Length; j++) {
+                var text = new TextBlock { Style = null, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                Grid.SetColumn(text, i+1);
+                Grid.SetRow(text, j+1);
+                grid.Children.Add(text);
+                cells[name + Stages[j]] = text;
+            }
+        }
+    }
+    private static void SelectDiagnosis(string name) {
+        if (lastDiagnosis == null) return;
+        diagnosisClient = name;
+        foreach (var pair in headers) {
+            bool chosen = pair.Key == name;
+            pair.Value.Background = ColorOf(chosen ? "#EEEBFF" : "#FFFFFF");
+            pair.Value.Foreground = ColorOf(chosen ? "#5437CE" : "#29334B");
+            pair.Value.BorderBrush = ColorOf(chosen ? "#BDB2FA" : "#FFFFFF");
+        }
+        Label("DiagTitle").Text = ClientTitle(name) + "  ·  " + lastDiagnosis[name + "Status"];
+        Label("DiagAction").Text = lastDiagnosis[name + "Detail"] + lastDiagnosis[name + "Action"];
+    }
+    private static string diagnosticText;
+    private static void CloseDiagnosis() {
+        diagnosisRun++;
+        diagnosisTimer.Stop();
+        lastDiagnosis = null;
+        Visible("Diagnosis", false);
+        Find<Grid>("MainPanel").IsEnabled = true;
+        Find<Button>("Diagnose").Focus();
+    }
+    private static string ReadDiagnosis() {
+        var folder = Path.GetDirectoryName(typeof(PromptXSettings).Assembly.Location);
+        var exe = Path.Combine(folder, "promptx.exe");
+        if (!File.Exists(exe)) exe = Path.Combine(folder, "promptx-win-x64.exe");
+        var info = new ProcessStartInfo {
+            FileName = exe, Arguments = "diagnose",
+            CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8
+        };
+        using (var process = Process.Start(info)) {
+            var output = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(8000) || process.ExitCode != 0 || !output.Wait(1000)) throw new IOException();
+            return output.Result;
+        }
+    }
+    private static void DisplayDiagnosis(Dictionary<string,string> data) {
+        Label("DiagSummary").Text = data["gateway"] + "  ·  " + data["period"];
+        var stamp = DateTime.Now.ToString("HH:mm:ss");
+        var report = new StringBuilder("PromptX v" + DesktopInstall.VersionText + "  ·  " + Label("DiagSummary").Text + "  ·  " + stamp);
+        bool changed = false;
+        foreach (string client in ClientNames) {
+            report.AppendLine().Append(ClientTitle(client)).Append(" · ").AppendLine(data[client + "Status"]);
+            for (int j = 0; j < Stages.Length; j++) {
+                string key = client + Stages[j];
+                string value = data[key];
+                bool activity = Stages[j] == "At";
+                if (lastDiagnosis != null && lastDiagnosis[key] != value) changed = true;
+                if (activity) value = value == "0" ? "—" : DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(value)).LocalDateTime.ToString("HH:mm:ss");
+                var cell = cells[key];
+                string tone = activity ? "time" : data[key + "Tone"];
+                cell.Text = (tone == "ok" ? "✓  " : tone == "check" ? "!  " : "") + value;
+                cell.Foreground = ColorOf(tone == "ok" ? "#137760" : tone == "check" ? "#B14D0C" :
+                    tone == "info" ? "#5756B8" : tone == "time" ? "#353D58" : "#737E94");
+                cell.FontWeight = tone == "check" ? FontWeights.SemiBold : FontWeights.Normal;
+                report.Append(StageNames[j]).Append(" ").Append(value).Append("  ");
+            }
+            report.AppendLine().Append(data[client + "Detail"]).Append(data[client + "Action"]);
+        }
+        Label("DiagUpdated").Text = "第 " + (++diagnosisCount) + " 次检测  ·  " + stamp;
+        Label("DiagFeedback").Text = lastDiagnosis == null ? "点击客户端名称查看详情" :
+            changed ? "检测完成，状态已更新" : "检测完成，未发现新变化";
+        lastDiagnosis = data;
+        SelectDiagnosis(diagnosisClient);
+        diagnosticText = report.ToString();
+        Visible("DiagChecks", true);
+        Find<Button>("DiagCopy").IsEnabled = true;
+    }
+    private static async Task Diagnose(bool retry, bool automatic = false) {
+        diagnosisTimer.Stop();
+        int run = ++diagnosisRun;
+        if (!retry) {
+            diagnosisCount = 0;
+            diagnosisClient = "claude";
+            Find<Grid>("MainPanel").IsEnabled = false;
+            Visible("Diagnosis", true);
+            Find<Button>("DiagClose").Focus();
+            Find<ScrollViewer>("DiagScroll").ScrollToTop();
+            Visible("DiagChecks", false);
+            Label("DiagSummary").Text = "正在检查本地配置和网关…";
+            Label("DiagUpdated").Text = "";
+            Label("DiagTitle").Text = "只读检查";
+            Label("DiagAction").Text = "排查不会调用模型或修改配置。";
+        }
+        Find<Button>("DiagRetry").IsEnabled = Find<Button>("DiagCopy").IsEnabled = false;
+        Find<Button>("DiagCopy").Content = "复制脱敏报告";
+        if (!automatic) {
+            Find<Button>("DiagRetry").Content = "检测中…";
+            Label("DiagFeedback").Text = "正在更新检测结果…";
+        }
+        try {
+            var raw = await Task.Run(() => ReadDiagnosis());
+            if (run == diagnosisRun) DisplayDiagnosis(Json.Deserialize<Dictionary<string,string>>(raw));
+        } catch {
+            if (run != diagnosisRun) return;
+            Visible("DiagChecks", false);
+            lastDiagnosis = null;
+            Label("DiagUpdated").Text = "";
+            Label("DiagSummary").Text = "未能完成检查";
+            Label("DiagTitle").Text = "排查失败";
+            Label("DiagFeedback").Text = "检测失败，请重试";
+            Label("DiagAction").Text = "请确认安装目录中的 promptx.exe 可用且与设置程序版本一致，再重新检测。";
+        } finally {
+            if (run == diagnosisRun) {
+                Find<Button>("DiagRetry").IsEnabled = true;
+                Find<Button>("DiagRetry").Content = "重新检测";
+                diagnosisTimer.Start();
+            }
+        }
+    }
+    private static void ShowTestResult(Dictionary<string,object> result) {
+        object value;
+        string original = result.TryGetValue("original_prompt", out value) ? Convert.ToString(value) : "";
+        string output = Convert.ToString(result["optimized_prompt"]);
+        bool hasInput = !String.IsNullOrWhiteSpace(original);
+        bool unchanged = hasInput && original.Trim() == output.Trim();
+        Label("TestModel").Text = Convert.ToString(result["model"]);
+        Label("TestModel").ToolTip = Label("TestModel").Text;
+        Label("TestCaption").Text = hasInput ? "测试消息" : "改写结果";
+        Label("TestInput").Text = hasInput ? original : output;
+        Visible("TestUnchanged", unchanged);
+        Visible("TestRewrite", hasInput && !unchanged);
+        Label("TestOutput").Text = output;
+        Label("TestStrategy").Text = result.TryGetValue("strategy", out value) ? Convert.ToString(value) : "";
+        Visible("TestStrategyRow", Label("TestStrategy").Text.Length > 0);
+        bool timed = result.TryGetValue("elapsed_ms", out value) && value != null;
+        Label("TestTime").Text = timed ? (Convert.ToDouble(value) / 1000).ToString("0.00") + " 秒" : "";
+        Visible("TestTimeRow", timed);
+        Find<ScrollViewer>("TestSample").ScrollToTop();
+        Find<Grid>("MainPanel").IsEnabled = false;
+        Visible("TestOverlay", true);
+        Find<Button>("TestDone").Focus();
+    }
+    private static void CloseTestResult() {
+        Visible("TestOverlay", false);
+        Find<Grid>("MainPanel").IsEnabled = true;
+        Find<Button>("Test").Focus();
+    }
     private static async Task Submit(bool test) {
         ClearFieldErrors();
         SetBusy(true);
@@ -359,11 +564,8 @@ internal static class PromptXSettings
             string response = await Post(test ? "/control/test-model" : "/control/settings",Json.Serialize(new { optimizer }));
             if (test) {
                 var result = Json.Deserialize<Dictionary<string,object>>(response);
-                Note("模型测试成功，配置尚未保存。",false);
-                string strategy = result.ContainsKey("strategy") ? "\n改写策略 · " + result["strategy"] : "";
-                if (result.ContainsKey("elapsed_ms"))
-                    strategy += "\n模型请求耗时 · " + (Convert.ToDouble(result["elapsed_ms"]) / 1000).ToString("0.00") + " 秒";
-                MessageBox.Show(window,"测试成功 · " + result["model"] + strategy + "\n\n" + result["optimized_prompt"],"PromptX",MessageBoxButton.OK,MessageBoxImage.Information);
+                Note("测试通过，已保存的设置未变。", false);
+                ShowTestResult(result);
             } else { await LoadSettings(); Note("模型设置已保存。",false); }
         } catch (Exception error) {
             var settingsError = error as SettingsError;

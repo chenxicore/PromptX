@@ -133,7 +133,7 @@ export function checkRewrite(input, result, options = {}) {
 }
 
 export function originalFallback(input, code, metadata = {}) {
-  return { optimized_prompt: String(input.user_prompt ?? input.prompt ?? ""), task_type: "unknown", should_ask: false, clarifying_questions: [], changes: [], context_bindings: [], preserved_constraints: [], backend: "original_fallback", fallback: true, fallback_reason: code, validation: { valid: false, flags: [code], method: "schema_and_evidence" }, optimizer_version: "0.5.23", ...metadata };
+  return { optimized_prompt: String(input.user_prompt ?? input.prompt ?? ""), task_type: "unknown", should_ask: false, clarifying_questions: [], changes: [], context_bindings: [], preserved_constraints: [], backend: "original_fallback", fallback: true, fallback_reason: code, validation: { valid: false, flags: [code], method: "schema_and_evidence" }, optimizer_version: "0.5.26", ...metadata };
 }
 
 const DIMENSIONS = ["意图清晰", "上下文", "约束精确", "语义准确", "可操作"];
@@ -163,5 +163,5 @@ export function acceptRewrite(input, raw, metadata = {}) {
   return { optimized_prompt, task_type: result.task_type, should_ask: result.clarifying_questions.length > 0,
     clarifying_questions: result.clarifying_questions.slice(0, 3), ...reviewFields(result, changed),
     context_bindings: result.context_bindings, preserved_constraints: preservedConstraints, backend: "client_model",
-    fallback: false, validation, optimizer_version: "0.5.23", ...metadata };
+    fallback: false, validation, optimizer_version: "0.5.26", ...metadata };
 }

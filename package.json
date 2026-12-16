@@ -1,6 +1,6 @@
 {
   "name": "promptx",
-  "version": "0.5.23",
+  "version": "0.5.26",
   "description": "Pluggable prompt optimization gateway for Codex, Claude Code, pi and internal AI platforms.",
   "type": "module",
   "bin": {

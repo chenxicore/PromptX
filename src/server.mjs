@@ -21,7 +21,7 @@ function send(response, status, data) {
 export function createServer(config = getConfig()) {
   return http.createServer(async (request, response) => {
     if (request.method === "OPTIONS") { response.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization" }); return response.end(); }
-    if (request.method === "GET" && request.url === "/healthz") return send(response, 200, { ok: true, version: "0.5.23" });
+    if (request.method === "GET" && request.url === "/healthz") return send(response, 200, { ok: true, version: "0.5.26" });
     if (request.method !== "POST") return send(response, 404, { error: "not_found" });
     try {
       const raw = await readBody(request);

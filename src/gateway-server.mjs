@@ -78,6 +78,8 @@ export function createGateway(state, dependencies = {}) {
     }
   });
   const counters = { forwarded: 0, rewritten: 0, blocked: 0 };
+  // Per-client milestones only. No request content or identifiers are retained here.
+  const activity = { claude: {}, codex: {} };
   function statusMessage() {
     if (state.pendingRestore?.length) return "已停止改写，正在重试恢复直连 " + state.pendingRestore.join("、");
     if (state.pendingEnable?.length) return "部分客户端未接入，请检查配置后重新开启 " + state.pendingEnable.join("、");
@@ -97,7 +99,7 @@ export function createGateway(state, dependencies = {}) {
   });
   async function handleRequest(request, response) {
     const url = new URL(request.url, "http://127.0.0.1");
-    if (url.pathname === "/healthz" && request.method === "GET") return send(response, 200, { ok: true, version: "0.5.23", instance: state.instance, mode: state.enabled === false ? "disabled" : "replace_input", enabled: state.enabled !== false, strict: state.enabled !== false, counters });
+    if (url.pathname === "/healthz" && request.method === "GET") return send(response, 200, { ok: true, version: "0.5.26", instance: state.instance, mode: state.enabled === false ? "disabled" : "replace_input", enabled: state.enabled !== false, strict: state.enabled !== false, counters });
     const controlBase = `/${state.token}`;
     const isUi = url.pathname === `${controlBase}/ui` || url.pathname === `${controlBase}/ui/`;
     const isControl = url.pathname.startsWith(`${controlBase}/control/`);
@@ -113,9 +115,15 @@ export function createGateway(state, dependencies = {}) {
       return;
     }
     if (state.stopped) return send(response, 503, { error: "gateway_stopping" });
+    if (isControl && url.pathname === controlBase + "/control/diagnostics" && request.method === "GET") {
+      return send(response, 200, { activity, ...switches() });
+    }
     if (isControl && url.pathname === controlBase + "/control/submission" && request.method === "POST") {
       const event = JSON.parse((await bodyBytes(request)).toString("utf8"));
-      return send(response, 200, { recorded: clientEnabled(state, "claude") && events.record(event) });
+      const recorded = clientEnabled(state, "claude") && events.record(event);
+      if (recorded) activity.claude.hook = Date.now();
+      else if (event?.missingPromptId === true) activity.claude.missingPromptId = Date.now();
+      return send(response, 200, { recorded });
     }
     if (isControl && url.pathname === `${controlBase}/control/settings` && request.method === "GET") {
       return send(response, 200, { ...switches(), optimizer: publicOptimizerSettings(state.optimizer) });
@@ -141,7 +149,7 @@ export function createGateway(state, dependencies = {}) {
         const optimizer = submittedOptimizer(state, payload.optimizer);
         const descriptor = optimizerDescriptor({ ...state, optimizer }, fallback);
         if (descriptor === fallback) return send(response, 400, { error: "select_custom_optimizer_model_first" });
-        const input = { user_prompt: "只回答：1+1等于多少？", messages: [] };
+        const input = { user_prompt: "How are you?", messages: [] };
         const prepared = prepareRewrite(input);
         const generated = await callClientModel(descriptor, prepared, { timeoutMs: state.rewriteTimeoutMs || 40000 });
         const result = acceptRewrite({ ...input, messages: prepared.messages }, generated.text, { model: generated.model, model_source: generated.source });
@@ -149,7 +157,7 @@ export function createGateway(state, dependencies = {}) {
         const timing = generated.timing;
         const strategy = timing.compatibility_retry ? "模型不支持加速参数，已用默认设置重试" :
           timing.reasoning_field === "default" ? "模型默认设置" : "已请求降低推理开销";
-        return send(response, 200, { ok: true, model: generated.model, optimized_prompt: result.optimized_prompt,
+        return send(response, 200, { ok: true, model: generated.model, original_prompt: input.user_prompt, optimized_prompt: result.optimized_prompt,
           strategy, elapsed_ms: timing.body_ms, headers_ms: timing.headers_ms });
       } catch (error) {
         const code = /^[a-z0-9_]+$/.test(error.code || error.message || "") ? (error.code || error.message) : "optimizer_test_failed";
@@ -176,6 +184,8 @@ export function createGateway(state, dependencies = {}) {
     const suffix = slash < 0 ? "/" : rest.slice(slash);
     const inference = /\/(?:responses(?:\/compact)?|chat\/completions|messages)$/.test(suffix);
     const compaction = suffix.endsWith("/responses/compact");
+    const trace = inference && !compaction && Object.hasOwn(activity, routeId) ? activity[routeId] : null;
+    if (trace) trace.request = Date.now();
     const requestId = randomUUID();
     const startedAt = Date.now();
     let bytes;
@@ -194,7 +204,11 @@ export function createGateway(state, dependencies = {}) {
         replacement = await replaceModelRequest(body, {
           store, routeId: digest([state.instance, routeId, route.upstream, headers.authorization, headers["x-api-key"], state.optimizer]),
           client: routeId, cachedOnly: compaction,
-          sessionKey: context.sessionKey, confirm: dependencies.confirm || context.confirm,
+          sessionKey: context.sessionKey, confirm: async candidate => {
+            const confirmed = await (dependencies.confirm || context.confirm)?.(candidate);
+            if (trace) trace[confirmed ? "matched" : "unmatched"] = Date.now();
+            return confirmed;
+          },
           rewrite: dependencies.rewrite || (async input => {
             const descriptor = optimizerDescriptor(state, clientDescriptor);
             return rewriteGatewayInput(input, descriptor, {
@@ -205,6 +219,7 @@ export function createGateway(state, dependencies = {}) {
         });
         if (replacement.changed) bytes = Buffer.from(JSON.stringify(replacement.body));
         if (replacement.newlyOptimized) {
+          if (trace) trace[replacement.original_prompt === replacement.optimized_prompt ? "kept" : "edited"] = Date.now();
           counters.rewritten++;
           writeAudit(config, {
             type: "gateway_submission", client: routeId, request_id: requestId,
@@ -215,6 +230,7 @@ export function createGateway(state, dependencies = {}) {
       }
     } catch (error) {
       counters.blocked++;
+      if (trace) trace.blocked = Date.now();
       const reason = typeof error.code === "string" && /^[a-z0-9_]+$/.test(error.code) ? error.code : "invalid_model_request";
       writeAudit(config, { type: "gateway_blocked", client: routeId, request_id: requestId, delivery: "blocked", reason,
         elapsed_ms: Date.now() - startedAt, result: error.result, diagnostics: error.diagnostics });
@@ -227,12 +243,15 @@ export function createGateway(state, dependencies = {}) {
     const transport = target.protocol === "https:" ? https : http;
     const upstream = transport.request(target, { method: request.method, headers }, upstreamResponse => {
       counters.forwarded++;
+      if (trace && replacement?.newlyOptimized)
+        trace[upstreamResponse.statusCode >= 200 && upstreamResponse.statusCode < 300 ? "accepted" : "rejected"] = Date.now();
       response.writeHead(upstreamResponse.statusCode, { ...cleanHeaders(upstreamResponse.headers), "x-promptx-request-id": requestId });
       upstreamResponse.pipe(response);
       upstreamResponse.on("error", () => response.destroy());
       if (replacement?.changed) writeAudit(config, { type: "gateway_delivery", client: routeId, request_id: requestId, delivery: "replace_input", upstream_status: upstreamResponse.statusCode, cache_hit: !replacement.newlyOptimized });
     });
     upstream.on("error", error => {
+      if (trace) trace.connectionError = Date.now();
       const reason = /^[A-Z0-9_]+$/.test(error.code || "") ? error.code : "upstream_connection_failed";
       writeAudit(config, { type: "gateway_upstream_error", client: routeId, request_id: requestId, reason });
       if (!response.headersSent) send(response, 502, { error: { type: "promptx_upstream_unavailable", code: reason, message: "PromptX could not connect to the upstream model.", request_id: requestId } });

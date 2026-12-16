@@ -85,6 +85,7 @@
     </Style>
   </Window.Resources>
   <Grid>
+  <Grid Name="MainPanel">
     <Grid.ColumnDefinitions><ColumnDefinition Width="204"/><ColumnDefinition/></Grid.ColumnDefinitions>
     <Border Background="White" BorderThickness="0,0,1,0" BorderBrush="#E6E8F1" Padding="16,28,16,18">
       <DockPanel>
@@ -170,7 +171,13 @@
             </Grid>
           </Border>
           <DockPanel Margin="0,18,0,10">
-            <TextBlock Text="客户端管理" FontSize="17" FontWeight="Bold"/>
+            <TextBlock Text="客户端管理" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+            <Button Name="Diagnose" DockPanel.Dock="Right" Margin="12,0,0,0" Padding="10,5" Foreground="#5742D8" Background="#EFEDFF" BorderBrush="#DFD9FF" FontSize="13" ToolTip="只读检查 Claude Code 和 Codex 的接入与改写情况">
+              <StackPanel Orientation="Horizontal">
+                <Path Data="M0 8 H4 L7 1 L11 14 L14 8 H18" Stroke="#644BEA" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+                <TextBlock Text="一键排查" Margin="7,0,0,0"/>
+              </StackPanel>
+            </Button>
             <TextBlock Name="ClientHint" Style="{StaticResource Hint}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
           </DockPanel>
           <Border Style="{StaticResource Card}" Padding="0,14">
@@ -404,5 +411,114 @@
         </StackPanel>
       </Grid>
     </Grid>
+  </Grid>
+  <Grid Name="TestOverlay" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+    <Border Name="TestBackdrop" Background="#50141B39"/>
+    <Border Name="TestCard" Background="White" Width="432" CornerRadius="18" Padding="26,23,26,22"
+            VerticalAlignment="Center" HorizontalAlignment="Center" AutomationProperties.Name="模型测试通过">
+      <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Direction="270" Opacity="0.18" Color="#141B39"/></Border.Effect>
+      <StackPanel>
+        <DockPanel>
+          <Border Width="44" Height="44" Background="#E0F8EF" CornerRadius="22" Margin="0,0,13,0">
+            <Path Data="M1 9 L7 15 L19 2" Stroke="#138561" StrokeThickness="2.8" StrokeLineJoin="Round"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <Button Name="TestClose" DockPanel.Dock="Right" Width="30" Height="30" Margin="8,-5,-7,0" VerticalAlignment="Top"
+                  Background="Transparent" BorderBrush="Transparent" Padding="0" AutomationProperties.Name="关闭测试结果" ToolTip="关闭 (Esc)">
+            <Path Data="M1 1L13 13 M1 13L13 1" Stroke="#6F7892" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          </Button>
+          <StackPanel>
+            <TextBlock Text="模型测试通过" FontWeight="Bold" FontSize="19"/>
+            <TextBlock Name="TestModel" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+          </StackPanel>
+        </DockPanel>
+        <Border Background="#F5F5FC" CornerRadius="11" Padding="16,13" Margin="0,20,0,14">
+          <ScrollViewer Name="TestSample" VerticalScrollBarVisibility="Auto" MaxHeight="148">
+            <StackPanel>
+              <DockPanel>
+                <TextBlock Name="TestUnchanged" DockPanel.Dock="Right" Foreground="#177A69" FontSize="12" Text="保留原文"/>
+                <TextBlock Name="TestCaption" Style="{StaticResource Hint}"/>
+              </DockPanel>
+              <TextBlock Name="TestInput" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,0"/>
+              <StackPanel Name="TestRewrite">
+                <Separator Background="#E0E2EF" Margin="0,10"/>
+                <TextBlock Text="改写结果" Style="{StaticResource Hint}"/>
+                <TextBlock Name="TestOutput" TextWrapping="Wrap" Margin="0,5,0,0" FontSize="15"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <DockPanel Name="TestTimeRow" Margin="0,0,0,8">
+          <TextBlock Style="{StaticResource Hint}" Text="请求耗时"/>
+          <TextBlock Name="TestTime" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+        </DockPanel>
+        <DockPanel Name="TestStrategyRow">
+          <TextBlock Style="{StaticResource Hint}" Text="改写策略"/>
+          <TextBlock Name="TestStrategy" HorizontalAlignment="Right" TextWrapping="Wrap" MaxWidth="290"/>
+        </DockPanel>
+        <Button Name="TestDone" Content="完成" Background="#644BEA" BorderBrush="#644BEA" Foreground="White"
+                FontWeight="SemiBold" Height="40" Margin="0,22,0,0"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+  <Grid Name="Diagnosis" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+    <Border Name="DiagBackdrop" Background="#50141B39"/>
+    <Border Name="DiagCard" Background="White" Width="710" CornerRadius="18" Padding="24,19" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Direction="270" Opacity="0.18" Color="#141B39"/></Border.Effect>
+      <StackPanel>
+        <DockPanel>
+          <Button Name="DiagClose" DockPanel.Dock="Right" Width="30" Height="30" Padding="0" Margin="8,-5,-7,0" Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="关闭排查结果" ToolTip="关闭 (Esc)">
+            <Path Data="M1 1L13 13 M1 13L13 1" Stroke="#6F7892" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          </Button>
+          <CheckBox Name="DiagLive" DockPanel.Dock="Right" Content="每 5 秒刷新" FontSize="13" Foreground="#57627C" VerticalAlignment="Center" Margin="8,0" IsChecked="True"/>
+          <TextBlock FontSize="19" FontWeight="Bold" Text="客户端接入排查"/>
+        </DockPanel>
+        <DockPanel Margin="0,3,0,10">
+          <TextBlock Name="DiagUpdated" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
+          <TextBlock Name="DiagSummary" Style="{StaticResource Hint}"/>
+        </DockPanel>
+        <ScrollViewer Name="DiagScroll" VerticalScrollBarVisibility="Auto" MaxHeight="322">
+          <StackPanel>
+            <Border Name="DiagChecks" Style="{StaticResource Card}" Padding="6,6,6,5">
+              <Grid Name="DiagGrid">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="113"/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="38"/><RowDefinition Height="29"/><RowDefinition Height="29"/>
+                  <RowDefinition Height="29"/><RowDefinition Height="29"/><RowDefinition Height="29"/><RowDefinition Height="29"/>
+                </Grid.RowDefinitions>
+                <Grid.Resources>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="FontSize" Value="13"/>
+                    <Setter Property="Foreground" Value="#535F78"/><Setter Property="Margin" Value="12,0,0,0"/>
+                  </Style>
+                </Grid.Resources>
+                <Border Grid.Row="1" Grid.ColumnSpan="4" Background="#F6F7FC" CornerRadius="6"/>
+                <Border Grid.Row="3" Grid.ColumnSpan="4" Background="#F6F7FC" CornerRadius="6"/>
+                <Border Grid.Row="5" Grid.ColumnSpan="4" Background="#F6F7FC" CornerRadius="6"/>
+                <TextBlock Text="检测项目" FontWeight="SemiBold" Foreground="#262F4B"/>
+                <TextBlock Grid.Row="1" Text="接入配置"/>
+                <TextBlock Grid.Row="2" Text="网关请求" ToolTip="后台任务也可能产生请求。Pi 通过扩展工作。"/>
+                <TextBlock Grid.Row="3" Text="主动输入"/>
+                <TextBlock Grid.Row="4" Text="改写结果"/>
+                <TextBlock Grid.Row="5" Text="任务响应" ToolTip="仅显示网关观察到的响应状态，不代表任务已完成。"/>
+                <TextBlock Grid.Row="6" Text="最近活动"/>
+              </Grid>
+            </Border>
+            <Border Background="#F3F2FF" CornerRadius="11" Padding="14,8" Margin="0,9,0,0">
+              <StackPanel>
+                <TextBlock Name="DiagTitle" FontSize="13" Foreground="#5842CE" FontWeight="SemiBold"/>
+                <TextBlock Name="DiagAction" TextWrapping="Wrap" LineHeight="20" Margin="0,3,0,0" Foreground="#3B4162" FontSize="13"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+        <DockPanel Margin="0,13,0,0">
+          <Button Name="DiagRetry" DockPanel.Dock="Right" Width="106" Content="重新检测" Background="#644BEA" BorderBrush="#644BEA" Foreground="White" FontWeight="SemiBold" Margin="9,0,0,0"/>
+          <Button Name="DiagCopy" DockPanel.Dock="Right" Content="复制脱敏报告"/>
+          <TextBlock Name="DiagFeedback" Style="{StaticResource Hint}" VerticalAlignment="Center" ToolTip="只读检查，不调用模型。点击客户端名称查看对应建议。"/>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
   </Grid>
 </Window>

@@ -1,6 +1,6 @@
 # PromptX for Windows and macOS
 
-The Windows installer and macOS disk image include PromptX Desktop and gateway 0.5.23.
+The Windows installer and macOS disk image include PromptX Desktop and gateway 0.5.26.
 
 PromptX rewrites confirmed user submissions **before the task model receives them**. Codex and Claude Code send requests through a local replacement gateway. Pi replaces interactive input in its extension.
 
@@ -54,6 +54,7 @@ When using the PowerShell installer to update the gateway executable, turn off o
 
 Run `PromptX-Settings.exe` or `promptx ui` to open the native Windows settings window. It lets you:
 
+- On Windows, choose **优化设置 → 客户端管理 → 一键排查** to compare Codex, Claude Code and Pi. Select a client name for details. The panel checks local configuration and summarizes activity over a rolling five-minute window. It refreshes every five seconds while open, with a manual **重新检测** option. Each row summarizes an observation within that period. Rows may relate to different requests, including background traffic. Older gateways may only expose configuration. Pi uses its own extension, so the panel checks completed attempts in the last 1 MiB of the local audit log and cannot verify the task response. **复制脱敏报告** copies a summary without prompts, credentials, paths or endpoints. The check makes no model calls and changes no settings. The CLI equivalent is `promptx diagnose`.
 - Open **优化记录** to compare and copy the original prompt and rewrite. The page updates automatically while open. The local history contains the ten most recent successful automatic rewrites across clients, newest first. Failures, manual previews and delivery events are skipped. A rewrite does not guarantee upstream delivery. The rolling file `audit.recent-10.json` sits beside the full audit log in plain text. It is rebuilt from that log at startup and updated after each successful rewrite. Older audit entries remain available in the full log.
 - Use **优化设置 → 客户端管理** to choose Codex, Claude Code and Pi separately. Each switch saves immediately. The master switch pauses optimization for all clients and remembers the selection across restarts and upgrades. Existing installations start with all clients selected. Model settings are shared.
 - Disabling a client immediately passes new requests through, including requests to a cached local endpoint. Reopen Codex or Claude Code to load the changed endpoint. Pi checks its switch on each input. An unavailable client is grayed out. If one configuration cannot be updated, the other clients remain available. Fix the affected configuration and toggle it off and back on.

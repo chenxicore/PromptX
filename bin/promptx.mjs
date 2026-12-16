@@ -21,6 +21,7 @@ import { callClientModel } from "../src/client-model.mjs";
 import { optimizerDescriptor } from "../src/model-settings.mjs";
 import { clientEnabled } from "../src/client-switches.mjs";
 import { claudeEvent } from "../src/submission-events.mjs";
+import { diagnoseClients } from "../src/client-diagnostics.mjs";
 import { installClaudeEvent } from "../src/auto-install.mjs";
 import { cleanedPrompt, editableText } from "../src/request-replacement.mjs";
 
@@ -67,11 +68,13 @@ async function main() {
     const { desktop } = await import("../macos/desktop.mjs");
     return print(await desktop(await inputValue()));
   }
+  if (command === "diagnose") return print(await diagnoseClients({ since: Number(flag("--since")) }));
   if (command === "submission-event") {
     try {
       const input = await inputValue();
       const state = readGatewayState();
-      const event = claudeEvent(input);
+      const event = claudeEvent(input) || (input?.hook_event_name === "UserPromptSubmit" && !input.prompt_id &&
+        typeof input.prompt === "string" && input.prompt.trim() ? { missingPromptId: true } : null);
       if (event && clientEnabled(state, "claude")) {
         await fetch("http://127.0.0.1:" + state.port + "/" + state.token + "/control/submission", {
           method: "POST", body: JSON.stringify(event), redirect: "error", signal: AbortSignal.timeout(1200)
@@ -81,8 +84,8 @@ async function main() {
     return print({});
   }
   if (command === "upgrade-clients") return print({ pi: upgradePiExtension(), claude: installClaudeEvent() });
-  if (command === "--version" || command === "version") return console.log("0.5.23");
-  if (command === "help") return console.log(`PromptX 0.5.23\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
+  if (command === "--version" || command === "version") return console.log("0.5.26");
+  if (command === "help") return console.log(`PromptX 0.5.26\n\nCommands:\n  promptx optimize [--prompt TEXT|--file FILE] [--text]\n  promptx validate --prompt TEXT\n  promptx audit --tail N\n  promptx serve --port PORT\n  promptx mcp\n  promptx init\n  promptx ui (native Windows settings app)\n  promptx auto-install\n  promptx auto-status\n  promptx diagnose\n  promptx auto-uninstall\n  promptx gateway --state FILE\n  promptx gateway-start (enable replacement and start)\n  promptx gateway-stop (restore direct client endpoints)\n  promptx gateway-status\n  promptx hook --client codex|claude (legacy)\n  promptx rewrite --client codex|claude [--file JSON]\n`);
   if (command === "init" || command === "auto-install") {
     const gateway = await installGateway();
     const automatic = installAutomatic();

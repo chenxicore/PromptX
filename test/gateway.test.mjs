@@ -347,6 +347,35 @@ test("Codex compaction uses the Responses route and reuses previously rewritten 
   assert.deepEqual(received.map(entry => entry.body.input[0].content), ["整理订单记录", "整理订单记录"]);
 });
 
+test("model test reports the actual sample and its rewrite without saving settings", { skip: process.platform !== "win32" }, async t => {
+  const calls = [];
+  const editor = await listen(t, http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    calls.push(JSON.parse(raw));
+    res.end(JSON.stringify({ output_text: JSON.stringify({
+      optimized_prompt: "How are you doing?", task_type: "闲聊", changes: [], clarifying_questions: [],
+      context_bindings: [], preserved_constraints: []
+    }) }));
+  }));
+  const state = { token: "test", optimizer: { mode: "client" }, routes: {} };
+  const base = await listen(t, createGateway(state));
+  const response = await fetch(base + "/test/control/test-model", {
+    method: "POST", body: JSON.stringify({ optimizer: {
+      mode: "custom", protocol: "responses", baseUrl: editor + "/v1", model: "fixture", apiKey: "fixture-editor"
+    } })
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200, result.error);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(JSON.parse(calls[0].input[0].content[0].text), {
+    recent_conversation: [], latest_user_request: "How are you?"
+  });
+  assert.equal(result.original_prompt, "How are you?");
+  assert.equal(result.optimized_prompt, "How are you doing?");
+  assert.deepEqual(state.optimizer, { mode: "client" });
+});
+
 test("independent Responses editor and Claude Messages task use separate auth, models and reasoning", { skip: process.platform !== "win32" }, async t => {
   const calls = [];
   const capture = service => http.createServer(async (req, res) => {
